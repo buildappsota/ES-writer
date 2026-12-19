@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hair-sim gallery (dev tool)</title>
+<style>
+  body{margin:0;background:#15181d;color:#ddd;font:12px/1.3 system-ui,sans-serif}
+  #grid{display:grid;gap:4px;padding:4px}
+  .row{display:contents}
+  .lbl{grid-column:1/-1;padding:2px 6px;background:#252a33;font-weight:600}
+  canvas.tile{width:100%;height:auto;display:block;background:#232830}
+  #stage{position:fixed;left:-9999px;top:0}
+</style>
+<canvas id="stage"></canvas>
+<div id="grid"></div>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+<script type="module">
+import { HairStage } from '../js/stage.js';
+import { buildHead } from '../js/head.js';
+import { STYLES } from '../js/hairStyles.js';
+const q = new URLSearchParams(location.search);
+const only = q.get('styles') ? q.get('styles').split(',') : STYLES.map(s => s.id);
+const views = (q.get('views') || 'front,threeQuarter,left,back').split(',');
+const color = q.get('color') || '#3a2316';
+const W = +(q.get('w') || 300), H = +(q.get('h') || 340);
+const quality = +(q.get('quality') || 1);
+const stage = new HairStage({ canvas: document.getElementById('stage'), mode: 'viewer', width: W, height: H, pixelRatio: 1 });
+const head = buildHead();
+stage.setHeadModel(head, '#d9a98a');
+stage.setColor(color, 0.5);
+const grid = document.getElementById('grid');
+grid.style.gridTemplateColumns = `repeat(${views.length}, 1fr)`;
+const t0 = performance.now();
+for (const id of only) {
+  const l = document.createElement('div'); l.className = 'lbl'; l.textContent = id; grid.appendChild(l);
+  stage.setStyle(id, { quality, seed: 1 });
+  for (const v of views) {
+    stage.setViewMode(v);
+    stage.render();
+    const c = document.createElement('canvas'); c.className = 'tile'; c.width = W; c.height = H;
+    c.getContext('2d').drawImage(stage.renderer.domElement, 0, 0);
+    grid.appendChild(c);
+  }
+}
+window.__ms = performance.now() - t0;
+window.__done = true;
+</script>

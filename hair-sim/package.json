@@ -1,0 +1,11 @@
+{
+  "name": "hair-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "3D face scan + realistic hairstyle try-on running entirely in the browser",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python3 -m http.server 8000"
+  }
+}

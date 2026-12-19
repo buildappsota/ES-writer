@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ヘアスタイル 3D バーチャル試着</title>
+  <meta name="description" content="カメラで顔を多角的に3Dスキャンし、さまざまな髪型をリアルに試せるブラウザアプリ。映像は端末内でのみ処理されます。">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<header class="top">
+  <h1>ヘアスタイル <span>3D バーチャル試着</span></h1>
+  <p class="privacy" title="顔認識モデルも、このページと同じ場所から読み込みます">🔒 カメラ映像は端末内だけで処理され、外部へ送信されません</p>
+</header>
+
+<main class="layout">
+  <section class="stage-col" aria-label="プレビュー">
+    <div class="tabs" role="tablist">
+      <button id="tabAr" class="tab active" role="tab" aria-selected="true" data-tab="ar">📷 カメラで試着</button>
+      <button id="tabView" class="tab" role="tab" aria-selected="false" data-tab="viewer">🧑 3Dビュー(回転して確認)</button>
+    </div>
+
+    <div id="arWrap" class="stage-wrap">
+      <div id="mirror" class="mirror">
+        <video id="video" playsinline muted></video>
+        <canvas id="arCanvas"></canvas>
+      </div>
+      <div id="hud" class="hud" hidden>
+        <div id="hudStatus" class="hud-status"></div>
+        <div id="gauge" class="gauge" aria-label="スキャンした角度"></div>
+        <div id="hudHint" class="hud-hint"></div>
+      </div>
+      <div id="startOverlay" class="overlay">
+        <div class="overlay-box">
+          <h2>まずはカメラを開始</h2>
+          <p>顔を画面の中央に入れ、明るい場所で正面を向いてください。</p>
+          <button id="btnCamera" class="btn primary big">カメラを開始</button>
+          <p class="small"><button id="linkNoCam" class="link">カメラなしで 3Dビューだけ試す</button></p>
+          <p id="camError" class="error" role="alert" hidden></p>
+        </div>
+      </div>
+      <div id="loading" class="overlay dim" hidden><div class="overlay-box"><div class="spinner"></div><p id="loadingText">読み込み中…</p></div></div>
+    </div>
+
+    <div id="viewerWrap" class="stage-wrap" hidden>
+      <canvas id="viewCanvas"></canvas>
+      <div class="view-buttons">
+        <button class="chip" data-view="front">正面</button>
+        <button class="chip" data-view="threeQuarter">斜め</button>
+        <button class="chip" data-view="left">左</button>
+        <button class="chip" data-view="right">右</button>
+        <button class="chip" data-view="back">後ろ</button>
+      </div>
+      <p class="viewer-note" id="viewerNote">ドラッグで回転 / ホイール・ピンチで拡大縮小</p>
+    </div>
+
+    <div class="actions">
+      <button id="btnSnap" class="btn">🖼 画像を保存</button>
+      <span id="toast" class="toast" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="操作パネル">
+    <section class="card" id="step1">
+      <h2><span class="num">1</span> 顔をスキャン</h2>
+      <p class="help">カメラに顔を向け、<b>ゆっくり左右</b>(できれば少し上下にも)に顔を振ります。複数の角度から取り込むことで、1枚の写真より奥行きの推定が安定します。</p>
+      <div class="row">
+        <button id="btnScan" class="btn primary" disabled>スキャン開始</button>
+        <button id="btnFinish" class="btn" disabled>スキャン完了</button>
+        <button id="btnReset" class="btn ghost" disabled>やり直し</button>
+      </div>
+      <div class="meter"><label>正面</label><div class="bar"><i id="mCentre"></i></div><span id="nCentre">0/4</span></div>
+      <div class="meter"><label>左を向く</label><div class="bar"><i id="mLeft"></i></div><span id="nLeft">0/3</span></div>
+      <div class="meter"><label>右を向く</label><div class="bar"><i id="mRight"></i></div><span id="nRight">0/3</span></div>
+      <p id="scanHint" class="hint">カメラを開始すると、ここにガイドが表示されます。</p>
+    </section>
+
+    <section class="card" id="step2" hidden>
+      <h2><span class="num">2</span> 分析結果</h2>
+      <div id="shapeMain" class="shape-main"></div>
+      <div id="shapeBars" class="shape-bars"></div>
+      <div id="ratios" class="ratios"></div>
+      <p id="scanQuality" class="small muted"></p>
+      <div class="recommend"><b>似合いやすいとされる髪型</b><div id="recoChips" class="chips"></div><p id="recoWhy" class="small"></p></div>
+      <p class="note">⚠ 顔型の分類は美容業界の慣習に基づく<b>目安</b>です。判定基準(しきい値)は本アプリの作者が設定したもので、ラベル付きデータでの検証はしていません。分類の一致度は研究でも低いと報告されています。おすすめも一般的なスタイリングの考え方であり、似合うことを保証するものではありません。</p>
+    </section>
+
+    <section class="card" id="step3">
+      <h2><span class="num">3</span> 髪型を選ぶ</h2>
+      <div id="styleGrid" class="style-grid"></div>
+      <h3>髪色</h3>
+      <div id="swatches" class="swatches"></div>
+      <label class="inline">カスタム色 <input type="color" id="colorPick" value="#3a2316"></label>
+      <h3>調整</h3>
+      <label class="slider">長さ <input type="range" id="lenSlider" min="-6" max="6" step="0.5" value="0"><output id="lenOut">±0 cm</output></label>
+      <label class="slider">ボリューム <input type="range" id="volSlider" min="0.3" max="1.8" step="0.05" value="1"><output id="volOut">100%</output></label>
+      <label class="check"><input type="checkbox" id="flipPart"> 分け目・流れの向きを反転</label>
+      <label class="check"><input type="checkbox" id="hiCheck" checked> 髪にハイライト(毛束の明暗)を入れる</label>
+      <label class="inline">描画品質
+        <select id="qualitySel"><option value="0.4">軽い(スマホ向け)</option><option value="0.7">標準</option><option value="1">高画質</option></select>
+      </label>
+      <p id="genInfo" class="small muted"></p>
+    </section>
+
+    <details class="card about">
+      <summary>このアプリの仕組みと限界(必読)</summary>
+      <ul>
+        <li><b>顔の3D化</b>: MediaPipe Face Landmarker の468点を、顔を振って得た複数フレームで融合します(視線方向ごとの不確かさを考慮した最小二乗)。<b>単眼カメラでは絶対的なサイズ(cm)は分からない</b>ため、比率のみを扱います。</li>
+        <li><b>頭蓋・首・肩</b>は、顔の寸法から推定した<b>近似モデル</b>です(実際の後頭部の形までは測れません)。後頭部や肩に沿った髪の位置は目安です。</li>
+        <li><b>髪</b>は数千本の毛を物理的な近似(重力・頭への衝突・毛束)で生成して描画します。実在の髪型の再現ではなく、<b>雰囲気の確認用シミュレーション</b>です。</li>
+        <li>元の髪は消せません。短い髪型を試すと、元の髪がはみ出して見えることがあります。</li>
+        <li>照明はカメラ映像の明暗から簡易的に推定しています。</li>
+      </ul>
+    </details>
+  </aside>
+</main>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
