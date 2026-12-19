@@ -223,7 +223,7 @@ function buildFaceMap(points) {
 }
 
 /** Indexed triangle mesh of the cranium (for occluder + mannequin). */
-export function skullMesh(head, nA = 48, nE = 32, offset = 0) {
+export function skullMesh(head, nA = 48, nE = 32, offset = 0, { cutFace = false } = {}) {
   const pos = [], idx = [];
   const p = [0, 0, 0];
   for (let j = 0; j <= nE; j++) {
@@ -234,10 +234,16 @@ export function skullMesh(head, nA = 48, nE = 32, offset = 0) {
       pos.push(p[0], p[1], p[2]);
     }
   }
+  // cutFace: the cranium proxy bulges in front of the recessed eye region of the face mesh and hid the eyes.
+  // Drop skull triangles lying entirely inside the face mesh's footprint (the face mesh itself covers that area).
+  const inFace = (v) => head.face.z(pos[v * 3], pos[v * 3 + 1]) >= -T && pos[v * 3 + 2] > head.skull.cz;
   for (let j = 0; j < nE; j++) {
     for (let i = 0; i < nA; i++) {
       const a = j * (nA + 1) + i, b = a + 1, c = a + nA + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      if (cutFace) {
+        if (inFace(a) && inFace(c) && inFace(b)) { /* drop */ } else idx.push(a, c, b);
+        if (inFace(b) && inFace(c) && inFace(d)) { /* drop */ } else idx.push(b, c, d);
+      } else idx.push(a, c, b, b, c, d);
     }
   }
   return { positions: new Float32Array(pos), indices: new Uint32Array(idx) };

@@ -61,21 +61,32 @@ export class HairStage {
   }
 
   /** (Re)build occluders / mannequin for a (new) head model. */
-  setHeadModel(head, skinHex) {
+  setHeadModel(head, skinHex, faceTex = null) {
     this.head = head;
+    this.hair.uniforms.uSkin.value.set(skinHex || '#d9a98a');
     if (this.occluders) { this.headGroup.remove(this.occluders); disposeTree(this.occluders); this.occluders = null; }
-    if (this.mannequin) { this.headGroup.remove(this.mannequin); disposeTree(this.mannequin); this.mannequin = null; }
+    if (this.mannequin) {
+      this.headGroup.remove(this.mannequin);
+      this.mannequin.userData.faceTexture?.dispose();
+      disposeTree(this.mannequin); this.mannequin = null;
+    }
     if (this.mode === 'ar') {
       this.occluders = buildOccluders(head);
       this.headGroup.add(this.occluders);
     } else {
-      this.mannequin = buildMannequin(head, skinHex);
+      this.mannequin = buildMannequin(head, skinHex, faceTex);
       this.headGroup.add(this.mannequin);
     }
     if (this.lastStyle) this.setStyle(this.lastStyle.id, this.lastStyle.opts);
   }
 
-  setSkin(hex) { if (this.mannequin) this.mannequin.userData.material.color.set(hex); }
+  setSkin(hex) {
+    this.hair.uniforms.uSkin.value.set(hex);
+    if (this.mannequin) {
+      this.mannequin.userData.material.color.set(hex);
+      this.mannequin.userData.faceMaterial?.color.set(hex);
+    }
+  }
 
   /** Generate hair for this stage's head. Returns a bundle that can be applied to several stages. */
   makeBundle(id, opts = {}) {

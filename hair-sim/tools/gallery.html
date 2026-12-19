@@ -22,7 +22,8 @@ const views = (q.get('views') || 'front,threeQuarter,left,back').split(',');
 const color = q.get('color') || '#3a2316';
 const W = +(q.get('w') || 300), H = +(q.get('h') || 340);
 const quality = +(q.get('quality') || 1);
-const stage = new HairStage({ canvas: document.getElementById('stage'), mode: 'viewer', width: W, height: H, pixelRatio: 1 });
+const PR = +(q.get('pr') || 1); // pr=3 renders at 3x and averages down: approximates a real GPU's anti-aliasing (SwiftShader's alpha-to-coverage is dithered)
+const stage = new HairStage({ canvas: document.getElementById('stage'), mode: 'viewer', width: W, height: H, pixelRatio: PR });
 const head = buildHead();
 stage.setHeadModel(head, '#d9a98a');
 stage.setColor(color, 0.5);
@@ -36,7 +37,7 @@ for (const id of only) {
     stage.setViewMode(v);
     stage.render();
     const c = document.createElement('canvas'); c.className = 'tile'; c.width = W; c.height = H;
-    c.getContext('2d').drawImage(stage.renderer.domElement, 0, 0);
+    const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(stage.renderer.domElement, 0, 0, W * PR, H * PR, 0, 0, W, H);
     grid.appendChild(c);
   }
 }

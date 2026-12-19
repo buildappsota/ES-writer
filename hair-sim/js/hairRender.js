@@ -8,6 +8,7 @@ import { CANONICAL_TRIS } from './canonicalFace.js';
 const VERT = /* glsl */ `
 attribute vec3 aTan;
 attribute vec4 aP;               // x: side (-1..1)  y: t along strand (0..1)  z: strand random  w: arclength (cm)
+attribute float aE;              // hairline fade factor of the strand's root (0 = invisible root, 1 = full)
 uniform float uWidth;
 uniform float uTipThin;
 uniform vec3 uLag;               // head-local secondary-motion offset (cm)
@@ -17,6 +18,7 @@ varying vec3 vT;
 varying vec3 vView;
 varying vec4 vP;
 varying vec3 vWorld;
+varying float vE;
 void main() {
   float s = aP.w;
   vec3 pl = position;
@@ -37,7 +39,7 @@ void main() {
   float taper = mix(1.0, 1.0 - uTipThin, smoothstep(0.3, 1.0, aP.y));
   float wd = uWidth * (0.75 + 0.5 * aP.z) * taper;
   wp.xyz += sd * aP.x * wd;
-  vT = T; vView = toCam; vP = aP; vWorld = wp.xyz;
+  vT = T; vView = toCam; vP = aP; vWorld = wp.xyz; vE = aE;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
@@ -53,6 +55,7 @@ varying vec3 vT;
 varying vec3 vView;
 varying vec4 vP;
 varying vec3 vWorld;
+varying float vE;
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void main() {
   vec3 T = normalize(vT);
@@ -94,6 +97,7 @@ void main() {
   col += base * uLightColor * pow(1.0 - abs(dot(N, V)), 3.0) * 0.12;
 
   float a = 1.0 - smoothstep(0.6, 1.0, abs(side));
+  a *= mix(vE, 1.0, smoothstep(0.0, 1.4, vP.w)); // soft hairline: roots near the forehead fade in over ~1 cm
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -110,6 +114,7 @@ void main() {
 }`;
 const CAP_FRAG = /* glsl */ `
 uniform vec3 uRoot;
+uniform vec3 uSkin;
 uniform vec3 uAmbient;
 uniform vec3 uLightColor;
 uniform vec3 uLightDir;
@@ -117,8 +122,12 @@ varying float vCover;
 varying vec3 vN;
 void main() {
   float d = max(dot(normalize(vN), normalize(uLightDir)) * 0.5 + 0.5, 0.0);
-  vec3 col = uRoot * 1.25 * (uAmbient + uLightColor * d * 0.6);
-  gl_FragColor = vec4(col, vCover);
+  // opacity: solid wherever there is hair (alpha-to-coverage stipples fractional alpha, which looked like dotted stubble);
+  // darkness: coverage decides how far the colour goes from skin (shaved / stubble) to the root colour
+  float alpha = smoothstep(0.03, 0.22, vCover);
+  vec3 tone = mix(uSkin * 0.7, uRoot * 1.25, smoothstep(0.05, 0.55, vCover)); // buzzed areas read as dark stubble shadow
+  vec3 col = tone * (uAmbient + uLightColor * d * 0.6);
+  gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -129,6 +138,7 @@ export class HairObject {
     this.uniforms = {
       uColor: { value: new THREE.Color('#3a2316') },
       uRoot: { value: new THREE.Color('#1a100b') },
+      uSkin: { value: new THREE.Color('#d9a98a') },
       uLightDir: { value: new THREE.Vector3(0.3, 0.7, 0.7).normalize() },
       uLightColor: { value: new THREE.Color(1.0, 0.97, 0.92) },
       uAmbient: { value: new THREE.Color(0.38, 0.38, 0.4) },
@@ -160,6 +170,7 @@ export class HairObject {
     const per = segs + 1;
     const nv = count * per * 2;
     const P = new Float32Array(nv * 3), Tn = new Float32Array(nv * 3), A = new Float32Array(nv * 4);
+    const E = new Float32Array(nv);
     for (let s = 0; s < count; s++) {
       const len = hair.slen[s] || 1;
       for (let k = 0; k < per; k++) {
@@ -172,6 +183,7 @@ export class HairObject {
           Tn[o] = tan[src]; Tn[o + 1] = tan[src + 1]; Tn[o + 2] = tan[src + 2];
           const a = v * 4;
           A[a] = side === 0 ? -1 : 1; A[a + 1] = t; A[a + 2] = rnd[s]; A[a + 3] = arc[s * per + k];
+          E[v] = hair.edge ? hair.edge[s] : 1;
         }
       }
     }
@@ -188,6 +200,7 @@ export class HairObject {
     g.setAttribute('position', new THREE.BufferAttribute(P, 3));
     g.setAttribute('aTan', new THREE.BufferAttribute(Tn, 3));
     g.setAttribute('aP', new THREE.BufferAttribute(A, 4));
+    g.setAttribute('aE', new THREE.BufferAttribute(E, 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -5), 90);
     this.strands = new THREE.Mesh(g, this.material);
@@ -275,8 +288,13 @@ export function faceGeometry(points) {
   return g;
 }
 
-/** Skin-coloured mannequin used by the 3D viewer and style thumbnails. */
-export function buildMannequin(head, skinHex = '#d9a98a') {
+/**
+ * Skin-coloured mannequin used by the 3D viewer and style thumbnails.
+ * faceTex = { canvas, uv } (best frontal frame of the scan + the 468 landmarks' normalised image positions):
+ * the photo is projected onto the scanned face mesh, fading to plain skin colour toward the silhouette where a
+ * single frontal photo would be stretched.
+ */
+export function buildMannequin(head, skinHex = '#d9a98a', faceTex = null) {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.62, metalness: 0, side: THREE.DoubleSide });
   const addMesh = (data, order = 0) => {
@@ -286,11 +304,72 @@ export function buildMannequin(head, skinHex = '#d9a98a') {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.renderOrder = order; group.add(m); return m;
   };
-  addMesh(skullMesh(head, 48, 32, -0.35));
+  addMesh(skullMesh(head, 48, 32, -0.35, { cutFace: true }));
   addMesh(bodyMesh(head));
   const fg = faceGeometry(head.points);
-  const face = new THREE.Mesh(fg, mat);
+  let faceMat = mat;
+  if (faceTex && faceTex.canvas && faceTex.uv) {
+    fg.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(faceTex.uv), 2));
+    const nrm = fg.getAttribute('normal');
+    const w = new Float32Array(468);
+    const ring = meshBorderRings();
+    for (let i = 0; i < 468; i++) {
+      const u = faceTex.uv[i * 2], v = faceTex.uv[i * 2 + 1];
+      const inside = Math.min(smooth(0.01, 0.04, u), smooth(0.01, 0.04, 1 - u), smooth(0.01, 0.04, v), smooth(0.01, 0.04, 1 - v));
+      // only where the face looks toward the (frontal) camera, and fading to plain skin over the last few mesh rings
+      // at the border (forehead / jaw / ears), which hides the mask edge and the user's own hair baked into the photo
+      w[i] = smooth(0.25, 0.78, nrm.getZ(i)) * inside * smooth(0.5, 4.5, ring[i]);
+    }
+    fg.setAttribute('aW', new THREE.BufferAttribute(w, 1));
+    const tex = new THREE.CanvasTexture(faceTex.canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    faceMat = mat.clone();
+    faceMat.map = tex;
+    faceMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aW;\nvarying float vW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vW;')
+        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 faceTexel = texture2D( map, vMapUv );\n diffuseColor.rgb = mix( diffuseColor.rgb, faceTexel.rgb, vW );\n#endif');
+    };
+    group.userData.faceTexture = tex;
+  }
+  const face = new THREE.Mesh(fg, faceMat);
   group.add(face);
   group.userData.material = mat;
+  group.userData.faceMaterial = faceMat;
   return group;
+}
+
+let _rings = null;
+/** Number of triangle edges from each face-mesh vertex to the mesh border (0 = on the border). */
+function meshBorderRings() {
+  if (_rings) return _rings;
+  const cnt = new Map(), nb = Array.from({ length: 468 }, () => new Set());
+  const T = CANONICAL_TRIS;
+  for (let i = 0; i < T.length; i += 3) {
+    for (const [a, b] of [[T[i], T[i + 1]], [T[i + 1], T[i + 2]], [T[i + 2], T[i]]]) {
+      const k = a < b ? a * 1000 + b : b * 1000 + a;
+      cnt.set(k, (cnt.get(k) || 0) + 1);
+      nb[a].add(b); nb[b].add(a);
+    }
+  }
+  const ring = new Int16Array(468).fill(99);
+  let q = [];
+  for (const [k, c] of cnt) if (c === 1) {
+    for (const v of [Math.floor(k / 1000), k % 1000]) if (ring[v] !== 0) { ring[v] = 0; q.push(v); }
+  }
+  while (q.length) {
+    const nx = [];
+    for (const v of q) for (const u of nb[v]) if (ring[u] > ring[v] + 1) { ring[u] = ring[v] + 1; nx.push(u); }
+    q = nx;
+  }
+  return (_rings = ring);
+}
+
+function smooth(a, b, x) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }

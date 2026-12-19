@@ -23,6 +23,8 @@ const S = {
   head: buildHead(),
   skin: '#d9a98a',
   analysis: null,
+  faceCap: null,   // best frontal frame of the current scan: { score, canvas, uv }
+  faceTex: null,   // texture for the 3D viewer's face, set when the scan is finished
   recoIds: [],
   scanning: false,
   scan: new ScanAccumulator(),
@@ -151,7 +153,7 @@ function refreshThumbs() {
     S.thumbStage = new HairStage({ canvas: c, mode: 'viewer', width: 200, height: 240, pixelRatio: 1 });
   }
   const ts = S.thumbStage;
-  ts.setHeadModel(S.head, S.skin);
+  ts.setHeadModel(S.head, S.skin, S.faceTex);
   ts.setColor(S.color, 0.6);
   const ids = STYLES.map((s) => s.id);
   let i = 0;
@@ -292,6 +294,21 @@ async function startAr() {
 }
 
 S.sampleSkin = (lm) => sampleSkin(lm);
+// Keep the most frontal accepted frame (and where each landmark sits in it) as the 3D viewer's face texture.
+function captureFace(lm, r) {
+  if (Math.abs(r.yaw) > 10 || Math.abs(r.pitch) > 10) return;
+  const score = Math.abs(r.yaw) + 1.2 * Math.abs(r.pitch);
+  if (S.faceCap && S.faceCap.score <= score) return;
+  const W = video.videoWidth, H = video.videoHeight;
+  const c = S.faceCap ? S.faceCap.canvas : document.createElement('canvas');
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  c.getContext('2d').drawImage(video, 0, 0, W, H);
+  const uv = S.faceCap ? S.faceCap.uv : new Float32Array(468 * 2);
+  for (let i = 0; i < 468; i++) { uv[i * 2] = lm[i].x; uv[i * 2 + 1] = 1 - lm[i].y; }
+  S.faceCap = { score, canvas: c, uv };
+}
+S.captureFace = captureFace;
+
 function sampleSkin(lm) {
   const W = video.videoWidth, H = video.videoHeight;
   for (const i of [205, 425, 50, 280]) {
@@ -347,6 +364,7 @@ function arFrame(now) {
       const bs = res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories;
       const r = S.scan.add({ landmarks: lm, matrix: mat.data, width: video.videoWidth, height: video.videoHeight, blendshapes: bs });
       if (r.accepted && Math.abs(r.yaw) < 18) sampleSkin(lm);
+      if (r.accepted) captureFace(lm, r);
       if (!r.accepted && REASON_TEXT[r.reason]) lastReason = { r: r.reason, t: now };
       updateScanUI(r, now);
     } else {
@@ -405,6 +423,7 @@ function updateScanUI(r, now) {
 
 function beginScan() {
   S.scan.reset();
+  S.faceCap = null;
   skinAcc.r = skinAcc.g = skinAcc.b = skinAcc.n = 0;
   S.scanning = true;
   $('btnScan').disabled = true;
@@ -423,6 +442,8 @@ function resetScan() {
   skinAcc.r = skinAcc.g = skinAcc.b = skinAcc.n = 0;
   S.head = buildHead();
   S.skin = '#d9a98a';
+  S.faceCap = null;
+  S.faceTex = null;
   applyHeadToStages();
   $('step2').hidden = true;
   $('btnScan').disabled = !S.camOn;
@@ -438,7 +459,7 @@ function resetScan() {
 }
 
 function applyHeadToStages() {
-  for (const st of [S.viewStage, S.arStage]) if (st) { st.lastStyle = null; st.setHeadModel(S.head, S.skin); }
+  for (const st of [S.viewStage, S.arStage]) if (st) { st.lastStyle = null; st.setHeadModel(S.head, S.skin, S.faceTex); }
   applyColor();
   regenerate();
 }
@@ -451,6 +472,7 @@ function finishScan() {
     S.skin = '#' + hex2(skinAcc.r / skinAcc.n) + hex2(skinAcc.g / skinAcc.n) + hex2(skinAcc.b / skinAcc.n);
   }
   S.head = buildHead(fin.points);
+  S.faceTex = S.faceCap ? { canvas: S.faceCap.canvas, uv: S.faceCap.uv } : null;
   const m = measureFace(fin.points);
   const cls = classifyFace(m);
   const reco = recommend(cls);

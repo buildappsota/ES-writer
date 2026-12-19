@@ -340,7 +340,9 @@ export function generateHair(styleOrId, head, opts = {}) {
       const phase = root[0] * 0.28 + root[2] * 0.21 + root[1] * 0.12 + (rand() - 0.5) * 0.9;
       applyCurl(rs.pts, nSeg, rs.total, style.curl, n, phase, head);
     }
-    guides.push({ pts: rs.pts, total: rs.total, n: n.slice(), segs: nSeg, root, region: lim.w, short: len < 1.2 });
+    // strands that start close to the front hairline fade in over their first centimetre (soft, natural hairline)
+    const edge = p[2] > sk.cz + 0.5 ? smoothstep(0.0, 1.1 * head.s, p[1] - head.hairlineY(p[0])) : 1;
+    guides.push({ pts: rs.pts, total: rs.total, n: n.slice(), segs: nSeg, root, region: lim.w, short: len < 1.2, edge });
   }
 
   // ---------- 3: children ----------
@@ -351,12 +353,16 @@ export function generateHair(styleOrId, head, opts = {}) {
   const arc = new Float32Array(N * (segs + 1));
   const rnd = new Float32Array(N);
   const slen = new Float32Array(N);
+  const edgeArr = new Float32Array(N);
   const rho0 = 0.4 * Math.sqrt(700 / nGuides) * head.s;
   const q = [0, 0, 0];
   let si = 0;
   for (const gd of guides) {
     const fr = frames(gd.pts, segs, gd.n);
-    const fine = gd.short ? 0.8 : 1;
+    // Short guides: wide spread + almost no clumping, so neighbouring tufts overlap. (Quasi-regular roots plus
+    // strong clumping gave a visible lattice of isolated tufts on buzzed / faded areas.)
+    const fine = gd.short ? 1.5 : 1;
+    const clumpK = gd.short ? Math.min(style.clump, 0.12) : style.clump;
     for (let c = 0; c < nChild; c++, si++) {
       const ang0 = rand() * Math.PI * 2, r0 = Math.sqrt(rand()) * rho0 * fine;
       const ox0 = Math.cos(ang0) * r0, oy0 = Math.sin(ang0) * r0;
@@ -370,7 +376,7 @@ export function generateHair(styleOrId, head, opts = {}) {
         const fk = tk * segs;
         const k0 = Math.min(segs - 1, Math.floor(fk)), ft = fk - k0;
         const t01 = k / segs;
-        const cl = 1 - style.clump * smoothstep(0, 0.45, t01);
+        const cl = 1 - clumpK * smoothstep(0, 0.45, t01);
         const fz = t01 ** 1.6;
         for (let cc = 0; cc < 3; cc++) {
           const base = lerp(gd.pts[k0 * 3 + cc], gd.pts[(k0 + 1) * 3 + cc], ft);
@@ -386,6 +392,7 @@ export function generateHair(styleOrId, head, opts = {}) {
         px = q[0]; py = q[1]; pz = q[2];
       }
       slen[si] = acc;
+      edgeArr[si] = gd.edge;
       rnd[si] = rand();
       for (let k = 0; k <= segs; k++) {
         const a = Math.max(0, k - 1), b = Math.min(segs, k + 1);
@@ -397,7 +404,7 @@ export function generateHair(styleOrId, head, opts = {}) {
     }
   }
   return {
-    count: N, segs, pos, tan, arc, rnd, slen, guides: guides.length,
+    count: N, segs, pos, tan, arc, rnd, slen, edge: edgeArr, guides: guides.length,
     gather: style.gather ? { kind: style.gather.kind, tie, bunCenter, bunR } : null,
     style,
   };
