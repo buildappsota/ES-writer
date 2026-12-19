@@ -15,6 +15,21 @@ import { resolveStyle } from './hairStyles.js';
 const SEG_STEP = 0.7; // cm, guide integration step
 
 /**
+ * Hair-card atlas layout (assets/hair_atlas.png, built by tools/make_hair_atlas.py): COLS x ROWS cells, each an alpha
+ * mask with the root at the top and the tip at the bottom. Cell index = row * COLS + col.
+ *   0 straight sheet  1 clumped sheet  2 fuzzy sheet  3 wavy sheet  4 straight lock  5 curved lock  6 wavy lock  7 curly lock
+ */
+export const CARD_ATLAS = { cols: 4, rows: 2, padU: 8 / 320, padV: 6 / 640 };
+const CARD_WIDTH_K = [1.0, 1.0, 0.9, 1.0, 1.15, 1.15, 1.2, 1.2]; // cell -> half-width factor (locks cover more width than they look)
+
+function cardKinds(style, short) {
+  if (short) return [2, 1, 0];
+  if (style.curl?.kind === 'curl') return [7, 6, 3, 7];
+  if (style.curl?.kind === 'wave') return [3, 6, 4, 0, 5];
+  return [0, 1, 4, 5, 0, 1];
+}
+
+/**
  * Every region becomes a (len, end) pair so they can be blended smoothly:
  *  - { end }  : cut line known; length cap is an estimate of the path needed to drop from the root to it
  *  - { len }  : length cap known; the equivalent cut line is where a strand of that length hangs (~0.75 len)
@@ -356,8 +371,15 @@ export function generateHair(styleOrId, head, opts = {}) {
   const edgeArr = new Float32Array(N);
   const rho0 = 0.4 * Math.sqrt(700 / nGuides) * head.s;
   const q = [0, 0, 0];
+  // hair cards: an independent random stream, so switching cards on/off never moves a single thin strand
+  // opts.cards: false = off, or an object overriding the style's card settings (dev tool / tuning)
+  const cardCfg = opts.cards === false || !style.cards ? null : { ...style.cards, ...(typeof opts.cards === 'object' ? opts.cards : {}) };
+  const crand = rng((opts.seed ?? 1) * 104729 + 29);
+  const cardIdx = [], cardCell = [], cardHW = [], cardFlip = [], thinIdx = [];
   let si = 0;
   for (const gd of guides) {
+    const c0 = crand(), c1 = crand(), c2 = crand(), c3 = crand(), c4 = crand();
+    const hasCard = !!cardCfg && !gd.short && c0 < cardCfg.frac;
     const fr = frames(gd.pts, segs, gd.n);
     // Short guides: wide spread + almost no clumping, so neighbouring tufts overlap. (Quasi-regular roots plus
     // strong clumping gave a visible lattice of isolated tufts on buzzed / faded areas.)
@@ -394,6 +416,13 @@ export function generateHair(styleOrId, head, opts = {}) {
       slen[si] = acc;
       edgeArr[si] = gd.edge;
       rnd[si] = rand();
+      if (hasCard && c === 0) {
+        const kinds = cardKinds(style, acc < 12);
+        const cell = kinds[Math.min(kinds.length - 1, Math.floor(c1 * kinds.length))];
+        // half-width in cm: narrower for short strands and near the hairline (where the root fade would otherwise show a plank)
+        const hw = 0.95 * head.s * cardCfg.width * CARD_WIDTH_K[cell] * (0.8 + 0.4 * c2) * (0.55 + 0.45 * gd.edge);
+        cardIdx.push(si); cardCell.push(cell); cardHW.push(Math.min(hw, 0.22 * acc)); cardFlip.push(c3 < 0.5 ? 0 : 1);
+      } else if (!cardCfg || !hasCard || cardCfg.thin >= 1 || (c4 * 7919 + c * 0.6180339887) % 1 < cardCfg.thin) thinIdx.push(si);
       for (let k = 0; k <= segs; k++) {
         const a = Math.max(0, k - 1), b = Math.min(segs, k + 1);
         const oa = (si * (segs + 1) + a) * 3, ob = (si * (segs + 1) + b) * 3, o = (si * (segs + 1) + k) * 3;
@@ -405,6 +434,11 @@ export function generateHair(styleOrId, head, opts = {}) {
   }
   return {
     count: N, segs, pos, tan, arc, rnd, slen, edge: edgeArr, guides: guides.length,
+    cards: {
+      count: cardIdx.length, idx: Uint32Array.from(cardIdx), cell: Uint8Array.from(cardCell),
+      halfWidth: Float32Array.from(cardHW), flip: Uint8Array.from(cardFlip),
+    },
+    thinIdx: Uint32Array.from(thinIdx), // strands drawn as thin ribbons (all of them when there are no cards)
     gather: style.gather ? { kind: style.gather.kind, tie, bunCenter, bunR } : null,
     style,
   };

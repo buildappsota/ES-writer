@@ -3,6 +3,7 @@
 import { HairStage } from './stage.js';
 import { buildHead } from './head.js';
 import { STYLES, HAIR_COLORS } from './hairStyles.js';
+import { atlasReady } from './hairRender.js';
 import { createTracker, startCamera, stopCamera } from './faceTracker.js';
 import { ScanAccumulator, YAW_EDGES } from './scan.js';
 import { poseFromMatrix, poseAngles } from './geometry.js';
@@ -627,5 +628,6 @@ function init() {
   window.__ready = true;
 }
 
+await atlasReady; // hair-card texture (falls back to thin strands if it cannot be loaded)
 init();
 addEventListener('pagehide', () => { stopCamera(video); S.tracker?.close?.(); cancelAnimationFrame(rafId); });

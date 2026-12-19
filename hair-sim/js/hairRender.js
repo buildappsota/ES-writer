@@ -4,11 +4,35 @@
 import * as THREE from 'three';
 import { skullMesh, bodyMesh } from './head.js';
 import { CANONICAL_TRIS } from './canonicalFace.js';
+import { CARD_ATLAS } from './hairGen.js';
+
+/**
+ * Shared hair-card alpha atlas (CC0, see assets/README.md). Loaded once; `atlasReady` resolves to true/false.
+ * When it fails to load, hair is drawn from thin strands only.
+ */
+export const atlasState = { ok: false };
+const atlasTex = new THREE.Texture();
+atlasTex.flipY = false; // row 0 of the image = root end of the cards
+atlasTex.colorSpace = THREE.NoColorSpace; // data, not colour
+atlasTex.generateMipmaps = true;
+atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+atlasTex.magFilter = THREE.LinearFilter;
+atlasTex.anisotropy = 8;
+export const atlasReady = typeof Image === 'undefined' ? Promise.resolve(false) : new Promise((resolve) => {
+  const img = new Image();
+  img.onload = () => { atlasTex.image = img; atlasTex.needsUpdate = true; atlasState.ok = true; resolve(true); };
+  img.onerror = () => { console.warn('hair atlas failed to load; falling back to thin strands'); resolve(false); };
+  img.src = new URL('../assets/hair_atlas.png', import.meta.url).href;
+});
 
 const VERT = /* glsl */ `
 attribute vec3 aTan;
 attribute vec4 aP;               // x: side (-1..1)  y: t along strand (0..1)  z: strand random  w: arclength (cm)
 attribute float aE;              // hairline fade factor of the strand's root (0 = invisible root, 1 = full)
+#ifdef CARD
+attribute vec4 aC;               // x: half-width (cm)  y: atlas column  z: atlas row  w: mirrored (0/1)
+varying vec4 vC;
+#endif
 uniform float uWidth;
 uniform float uTipThin;
 uniform vec3 uLag;               // head-local secondary-motion offset (cm)
@@ -36,8 +60,14 @@ void main() {
   vec3 sd = cross(T, toCam);
   float l = length(sd);
   sd = l > 1e-4 ? sd / l : vec3(1.0, 0.0, 0.0);
+#ifdef CARD
+  // a card grows out of its root as a narrow lock and widens along the strand; the alpha texture already tapers the tip
+  float wd = aC.x * mix(0.88, 1.08, aP.y) * mix(0.3, 1.0, smoothstep(0.0, 7.0, aP.w));
+  vC = aC;
+#else
   float taper = mix(1.0, 1.0 - uTipThin, smoothstep(0.3, 1.0, aP.y));
   float wd = uWidth * (0.75 + 0.5 * aP.z) * taper;
+#endif
   wp.xyz += sd * aP.x * wd;
   vT = T; vView = toCam; vP = aP; vWorld = wp.xyz; vE = aE;
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -51,6 +81,11 @@ uniform vec3 uLightColor;
 uniform vec3 uAmbient;
 uniform float uShine;
 uniform float uHighlights;
+#ifdef CARD
+uniform sampler2D uAtlas;
+uniform float uCardGain;
+varying vec4 vC;
+#endif
 varying vec3 vT;
 varying vec3 vView;
 varying vec4 vP;
@@ -64,7 +99,12 @@ void main() {
   float side = vP.x, t = vP.y, rnd = vP.z;
   vec3 sideDir = normalize(cross(T, V) + 1e-5);
   vec3 nF = normalize(cross(sideDir, T));
-  vec3 N = normalize(nF * sqrt(max(0.0, 1.0 - side * side)) + sideDir * side);
+#ifdef CARD
+  float bend = 0.55;   // a card is a flat band: shade it like a shallow cylinder, not a thin strand
+#else
+  float bend = 1.0;
+#endif
+  vec3 N = normalize(nF * sqrt(max(0.0, 1.0 - bend * bend * side * side)) + sideDir * bend * side);
 
   // --- diffuse: Kajiya-Kay (hair is a cylinder) blended with a soft Lambert wrap
   float TL = dot(T, L);
@@ -87,8 +127,14 @@ void main() {
   // --- colour: dark roots, per-strand variation, optional lighter streaks
   float streak = step(0.86, hash(floor(rnd * 40.0) + 3.0)) * uHighlights;
   vec3 base = mix(uRoot, uColor, smoothstep(0.0, 0.42, t));
+#ifdef CARD
+  // one card = hundreds of fibres: per-card brightness jumps / light streaks read as square patches, so keep them subtle
+  base *= mix(1.0, 0.82 + 0.36 * hash(rnd * 13.0 + 1.0), 0.3);
+  base = mix(base, base * 1.55 + 0.03, streak * 0.25);
+#else
   base *= 0.82 + 0.36 * hash(rnd * 13.0 + 1.0);
   base = mix(base, base * 1.55 + 0.03, streak);
+#endif
   float ao = mix(0.78, 1.0, smoothstep(0.0, 0.3, t));
 
   vec3 col = base * (uAmbient * ao + uLightColor * diff * 0.95);
@@ -96,7 +142,17 @@ void main() {
   // thin-fibre translucency / rim from back light
   col += base * uLightColor * pow(1.0 - abs(dot(N, V)), 3.0) * 0.12;
 
+#ifdef CARD
+  float s01 = 0.5 + 0.5 * side;
+  if (vC.w > 0.5) s01 = 1.0 - s01;
+  vec2 cuv = vec2((vC.y + ATLAS_PU + (1.0 - 2.0 * ATLAS_PU) * s01) / ATLAS_COLS,
+                  (vC.z + ATLAS_PV + (1.0 - 2.0 * ATLAS_PV) * t) / ATLAS_ROWS);
+  float tx = texture2D(uAtlas, cuv).r;
+  col *= 0.8 + 0.3 * tx;                       // slightly darker gaps between the strands of a card
+  float a = clamp(tx * uCardGain, 0.0, 1.0) * (1.0 - smoothstep(0.78, 1.0, abs(side))) * smoothstep(0.8, 3.5, vP.w);
+#else
   float a = 1.0 - smoothstep(0.6, 1.0, abs(side));
+#endif
   a *= mix(vE, 1.0, smoothstep(0.0, 1.4, vP.w)); // soft hairline: roots near the forehead fade in over ~1 cm
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
@@ -149,9 +205,17 @@ export class HairObject {
       uLag: { value: new THREE.Vector3() },
       uGravLocal: { value: new THREE.Vector3(0, -1, 0) },
       uGravAmt: { value: 0.5 },
+      uAtlas: { value: atlasTex },
+      uCardGain: { value: 1.0 },
     };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms,
+      side: THREE.DoubleSide, alphaToCoverage: true, transparent: false,
+    });
+    const f = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+    this.cardMaterial = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms,
+      defines: { CARD: '', ATLAS_PU: f(CARD_ATLAS.padU), ATLAS_PV: f(CARD_ATLAS.padV), ATLAS_COLS: f(CARD_ATLAS.cols), ATLAS_ROWS: f(CARD_ATLAS.rows) },
       side: THREE.DoubleSide, alphaToCoverage: true, transparent: false,
     });
     this.capMaterial = new THREE.ShaderMaterial({
@@ -159,31 +223,41 @@ export class HairObject {
       uniforms: this.uniforms, side: THREE.DoubleSide, alphaToCoverage: true,
     });
     this.strands = null;
+    this.cards = null;
     this.cap = null;
     this.band = null;
   }
 
-  /** Replace geometry with freshly generated hair + cap. */
-  setHair(hair, cap) {
-    this.dispose(false);
-    const { count, segs, pos, tan, arc, rnd } = hair;
+  /**
+   * Ribbon geometry for the strands listed in `ids` (null = all of them). With `card` = per-strand card data the
+   * ribbons become textured hair cards of that half-width instead of thin strands.
+   */
+  _ribbons(hair, ids, card) {
+    const { segs, pos, tan, arc, rnd } = hair;
+    const count = ids ? ids.length : hair.count;
     const per = segs + 1;
     const nv = count * per * 2;
     const P = new Float32Array(nv * 3), Tn = new Float32Array(nv * 3), A = new Float32Array(nv * 4);
     const E = new Float32Array(nv);
-    for (let s = 0; s < count; s++) {
+    const C = card ? new Float32Array(nv * 4) : null;
+    for (let i = 0; i < count; i++) {
+      const s = ids ? ids[i] : i;
       const len = hair.slen[s] || 1;
       for (let k = 0; k < per; k++) {
         const src = (s * per + k) * 3;
         const t = arc[s * per + k] / len;
         for (let side = 0; side < 2; side++) {
-          const v = (s * per + k) * 2 + side;
+          const v = (i * per + k) * 2 + side;
           const o = v * 3;
           P[o] = pos[src]; P[o + 1] = pos[src + 1]; P[o + 2] = pos[src + 2];
           Tn[o] = tan[src]; Tn[o + 1] = tan[src + 1]; Tn[o + 2] = tan[src + 2];
           const a = v * 4;
           A[a] = side === 0 ? -1 : 1; A[a + 1] = t; A[a + 2] = rnd[s]; A[a + 3] = arc[s * per + k];
           E[v] = hair.edge ? hair.edge[s] : 1;
+          if (C) {
+            const cell = card.cell[i];
+            C[a] = card.halfWidth[i]; C[a + 1] = cell % CARD_ATLAS.cols; C[a + 2] = Math.floor(cell / CARD_ATLAS.cols); C[a + 3] = card.flip[i];
+          }
         }
       }
     }
@@ -201,12 +275,22 @@ export class HairObject {
     g.setAttribute('aTan', new THREE.BufferAttribute(Tn, 3));
     g.setAttribute('aP', new THREE.BufferAttribute(A, 4));
     g.setAttribute('aE', new THREE.BufferAttribute(E, 1));
+    if (C) g.setAttribute('aC', new THREE.BufferAttribute(C, 4));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -5), 90);
-    this.strands = new THREE.Mesh(g, this.material);
-    this.strands.frustumCulled = false;
-    this.strands.renderOrder = 3;
-    this.group.add(this.strands);
+    const m = new THREE.Mesh(g, card ? this.cardMaterial : this.material);
+    m.frustumCulled = false;
+    m.renderOrder = 3;
+    this.group.add(m);
+    return m;
+  }
+
+  /** Replace geometry with freshly generated hair + cap. */
+  setHair(hair, cap) {
+    this.dispose(false);
+    const withCards = atlasState.ok && hair.cards && hair.cards.count > 0;
+    this.strands = this._ribbons(hair, withCards ? hair.thinIdx : null, null);
+    if (withCards) this.cards = this._ribbons(hair, hair.cards.idx, hair.cards);
 
     if (cap) {
       const cg = new THREE.BufferGeometry();
@@ -249,11 +333,11 @@ export class HairObject {
   }
 
   dispose(all = true) {
-    for (const k of ['strands', 'cap', 'band']) {
+    for (const k of ['strands', 'cards', 'cap', 'band']) {
       const m = this[k];
       if (m) { this.group.remove(m); m.geometry.dispose(); if (k === 'band') m.material.dispose(); this[k] = null; }
     }
-    if (all) { this.material.dispose(); this.capMaterial.dispose(); }
+    if (all) { this.material.dispose(); this.cardMaterial.dispose(); this.capMaterial.dispose(); }
   }
 }
 

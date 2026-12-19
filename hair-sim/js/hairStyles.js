@@ -27,6 +27,10 @@ export const STYLE_DEFAULTS = {
   gather: null,        // { kind: 'ponytail'|'bun', e: deg elevation of tie, a: deg azimuth (180 = back), tailLen, bun: radius }
   thick: 1.0, density: 1.0,
   shine: 1.0,
+  // Textured hair cards (alpha atlas, see assets/README.md) laid over the thin strands.
+  //   frac:  share of guides that carry one card   width: card half-width scale (1 = ~1 cm)
+  //   thin:  share of the other strands kept under a card   null = no cards at all
+  cards: { frac: 0.5, width: 1.0, thin: 0.6 },
 };
 
 export const STYLES = [
@@ -42,6 +46,7 @@ export const STYLES = [
     top: { len: 14 }, side: { end: 'collarbone', off: -1 }, back: { end: 'bust', off: 3 }, front: { end: 'collarbone', off: 1 },
     flow: 'part', partX: 0.32, sweep: 0.9, lift: 0.28, droop: 0.15, volume: 0.5, layers: 1.2, segments: 28,
     curl: { kind: 'wave', amp: 0.6, wavelength: 10, from: 0.1 }, clump: 0.55,
+    cards: { width: 0.75 },
   },
   {
     id: 'longCurls', name: 'ロングカール', group: 'ロング',
@@ -49,6 +54,7 @@ export const STYLES = [
     top: { len: 13 }, side: { end: 'shoulder', off: -1 }, back: { end: 'collarbone', off: 3 }, front: { end: 'shoulder', off: -2 },
     flow: 'part', partX: 0.25, sweep: 0.7, lift: 0.4, droop: 0.12, volume: 1.1, layers: 1.5, segments: 30,
     curl: { kind: 'curl', amp: 1.15, wavelength: 5.2, from: 0.12 }, clump: 0.7, frizz: 0.2,
+    cards: { width: 0.5 },
   },
   {
     id: 'mediumLayers', name: 'ミディアムレイヤー', group: 'ミディアム',
@@ -56,6 +62,7 @@ export const STYLES = [
     top: { len: 11 }, side: { end: 'neck', off: -1.5 }, back: { end: 'shoulder', off: 1 }, front: { end: 'chin', off: -3 },
     flow: 'part', partX: 0.3, sweep: 0.85, lift: 0.3, droop: 0.15, volume: 0.35, layers: 1.8, layerLift: 4, segments: 22,
     curl: { kind: 'wave', amp: 0.35, wavelength: 7, from: 0.25 },
+    cards: { width: 0.85 },
   },
   {
     id: 'curtainMedium', name: 'カーテンバング ミディアム', group: 'ミディアム',
@@ -64,6 +71,7 @@ export const STYLES = [
     flow: 'part', partX: 0.0, sweep: 1.0, lift: 0.25, droop: 0.16, volume: 0.3, layers: 1.2, segments: 22,
     fringe: { kind: 'curtain', halfW: 5.2, end: 'nose', off: 0.8, sweep: 1 },
     curl: { kind: 'wave', amp: 0.3, wavelength: 8, from: 0.4 },
+    cards: { width: 0.85 },
   },
   {
     id: 'bobSide', name: 'ボブ(サイドパート)', group: 'ボブ',
@@ -100,6 +108,7 @@ export const STYLES = [
     flow: 'forward', sweep: 0.55, partX: 0.4, lift: 0.5, droop: 0.07, hug: 0.4, volume: 0.1, ears: 'out', segments: 10,
     fade: { len: 1.0, lo: 14, hi: 50 }, fringe: { kind: 'sweep', halfW: 4.3, end: 'brow', off: 1.4, sweep: 0.8 },
     density: 1.6, clump: 0.7, frizz: 0.1, flare: 0.5,
+    cards: null,
   },
   {
     id: 'mushroom', name: 'マッシュ', group: 'ショート',
@@ -115,6 +124,7 @@ export const STYLES = [
     flow: 'back', sweep: 0.2, lift: 0.95, droop: 0.05, hug: 0.08, volume: 0.9, ears: 'out', segments: 12,
     fade: { len: 0.9, lo: 16, hi: 52 }, fringe: { kind: 'up', halfW: 5.0, len: 8.5, sweep: 0 },
     density: 1.6, clump: 0.7, frizz: 0.12,
+    cards: null,
   },
   {
     id: 'undercut', name: 'ツーブロック', group: 'ショート',
@@ -123,6 +133,7 @@ export const STYLES = [
     flow: 'part', partX: 0.45, sweep: 0.55, lift: 0.45, droop: 0.1, hug: 0.55, volume: 0.35, ears: 'out', segments: 12,
     fade: { len: 0.5, lo: 22, hi: 48 }, fringe: { kind: 'sweep', halfW: 5.4, end: 'brow', off: 2.2, sweep: 0.9 },
     density: 1.6, clump: 0.65,
+    cards: null,
   },
   {
     id: 'slickBack', name: 'ミディアム オールバック', group: 'ミディアム',
@@ -153,5 +164,6 @@ export function resolveStyle(id) {
   if (!s) throw new Error('unknown style ' + id);
   const r = { ...STYLE_DEFAULTS, ...s };
   r.front = s.front ?? s.side ?? STYLE_DEFAULTS.side;
+  r.cards = s.cards === null ? null : { ...STYLE_DEFAULTS.cards, ...(s.cards || {}) };
   return r;
 }

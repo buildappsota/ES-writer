@@ -14,6 +14,7 @@
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
 <script type="module">
 import { HairStage } from '../js/stage.js';
+import { atlasReady } from '../js/hairRender.js';
 import { buildHead } from '../js/head.js';
 import { STYLES } from '../js/hairStyles.js';
 const q = new URLSearchParams(location.search);
@@ -23,16 +24,20 @@ const color = q.get('color') || '#3a2316';
 const W = +(q.get('w') || 300), H = +(q.get('h') || 340);
 const quality = +(q.get('quality') || 1);
 const PR = +(q.get('pr') || 1); // pr=3 renders at 3x and averages down: approximates a real GPU's anti-aliasing (SwiftShader's alpha-to-coverage is dithered)
+// cards=0 disables hair cards; cf (share of guides with a card), cw (width scale), ct (share of thin strands kept), gain (card opacity gain)
+const cardOpts = q.get('cards') === '0' ? false : { ...(q.get('cf') && { frac: +q.get('cf') }), ...(q.get('cw') && { width: +q.get('cw') }), ...(q.get('ct') && { thin: +q.get('ct') }) };
+console.log('atlas', await atlasReady);
 const stage = new HairStage({ canvas: document.getElementById('stage'), mode: 'viewer', width: W, height: H, pixelRatio: PR });
 const head = buildHead();
 stage.setHeadModel(head, '#d9a98a');
 stage.setColor(color, 0.5);
+if (q.get('gain')) stage.hair.uniforms.uCardGain.value = +q.get('gain');
 const grid = document.getElementById('grid');
 grid.style.gridTemplateColumns = `repeat(${views.length}, 1fr)`;
 const t0 = performance.now();
 for (const id of only) {
   const l = document.createElement('div'); l.className = 'lbl'; l.textContent = id; grid.appendChild(l);
-  stage.setStyle(id, { quality, seed: 1 });
+  stage.setStyle(id, { quality, seed: 1, cards: cardOpts });
   for (const v of views) {
     stage.setViewMode(v);
     stage.render();
