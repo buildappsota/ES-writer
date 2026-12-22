@@ -32,6 +32,18 @@ button.pill:hover{border-color:var(--p1)} button.pill:focus-visible{outline:2px 
 kbd{font-family:var(--font-num);font-size:.78rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 5px;background:var(--panel);color:var(--fg)}
 footer{width:100%;max-width:1280px;color:var(--muted);font-size:.72rem;line-height:1.5}
 /* ---- phone controller mode ---- */
+button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;font-weight:900}
+#pair{position:fixed;inset:0;background:#05080fe6;z-index:40;display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px;box-sizing:border-box}
+#pair .box{width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--p1);border-radius:10px;padding:20px 24px;box-sizing:border-box}
+#pair h2{margin:0 0 14px;font-size:1.25rem;font-weight:900}
+#pair .cols{display:flex;gap:24px;flex-wrap:wrap;align-items:center;justify-content:center}
+#pair .code{font:700 4.2rem var(--font-num);letter-spacing:.2em;color:#fff;background:#05080f;border:2px solid var(--p1);border-radius:10px;padding:4px 14px 4px 28px;text-align:center;user-select:all}
+#pair .cap{font-size:.8rem;color:var(--muted);text-align:center;margin:6px 0 0}
+#pair canvas{display:block;background:#fff;border-radius:8px;width:200px;height:200px}
+#pair ol{margin:18px 0 12px;padding-left:1.3em;line-height:1.9;font-size:.95rem}
+#pair .note{font-size:.8rem;color:var(--muted);line-height:1.6;margin:0 0 14px}
+#pair .foot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#pair .state{font-weight:700;color:var(--muted)} #pair .state.on{color:var(--trion)}
 #ctl{position:fixed;inset:0;background:#070b14;color:var(--fg);touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none;z-index:50;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);box-sizing:border-box}
 #ctl .top{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;height:56px;display:flex;align-items:center;gap:10px;padding:0 max(14px,env(safe-area-inset-left,0px)) 0 max(14px,env(safe-area-inset-left,0px));font-size:.85rem}
@@ -58,7 +70,8 @@ footer{width:100%;max-width:1280px;color:var(--muted);font-size:.72rem;line-heig
 <header>
   <h1>ワールドトリガー ランク戦 3D <small>RANK BATTLE / FAN-MADE</small></h1>
   <div class="actions">
-    <button class="pill" id="btnCtl" type="button">このデバイスをコントローラーにする</button>
+    <button class="pill primary" id="btnPair" type="button">スマホで操作する（コード表示）</button>
+    <button class="pill" id="btnCtl" type="button">このスマホをコントローラーにする</button>
     <button class="pill" id="btnFull" type="button">全画面</button>
   </div>
 </header>
@@ -72,11 +85,28 @@ footer{width:100%;max-width:1280px;color:var(--muted);font-size:.72rem;line-heig
 <div class="legend">
   <div><b>PC</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動　<kbd>Space</kbd> ジャンプ　マウス左 メイン　右 サブ　<kbd>1</kbd>〜<kbd>4</kbd> メイン直接選択　<kbd>Z</kbd>〜<kbd>V</kbd> サブ直接選択（既定では距離に応じて自動切替）　<kbd>Tab</kbd> ロックオン切替　<kbd>Esc</kbd> ポーズ</span></div>
   <div><b>PAD</b><span>左スティック 移動　右スティック 視点　RT/A メイン　LT/B サブ　LB/RB 切替　X ジャンプ　Start 決定</span></div>
-  <div><b>PHONE</b><span>スマホで同じリンクを開き「このデバイスをコントローラーにする」→ 画面に出る4文字コードを入力すると、スマホがコントローラーになります。</span></div>
+  <div><b>PHONE</b><span>上の「スマホで操作する」ボタン（または P キー）で、接続コードとQRコードが出ます。スマホで読み取ると、そのままコントローラーになります。</span></div>
 </div>
 <footer>
   非公式のファンメイド作品です。トリガー名・隊員名・能力値（BBF）は原作（葦原大介『ワールドトリガー』）とファンwikiの記載に基づきますが、ゲーム内の数値・挙動は独自に調整しています。合成弾はゲーム内では独立したトリガーとして扱います。3D描画には three.js を使用。キャラクターモデルは VRoid／pixiv のサンプルVRM（three-vrm-girl、AvatarSample_A・C、HairSample_Male〔CC0〕）を変換・改色して使用。モーションは Quaternius「Universal Animation Library」1・2 と KayKit「Character Animations」（いずれも CC0）をVRM用にリターゲット。身長・髪色・隊服色はファンWikiの記述に基づく推定です。個人利用・非商用のファン作品です。
 </footer>
+
+<div id="pair" hidden role="dialog" aria-modal="true" aria-labelledby="pairTitle">
+  <div class="box">
+    <h2 id="pairTitle">スマホをコントローラーにする</h2>
+    <div class="cols">
+      <div><div class="code" id="pairCode">----</div><p class="cap">接続コード</p></div>
+      <div id="pairQrWrap"><canvas id="pairQr" width="200" height="200" aria-label="接続用QRコード"></canvas><p class="cap">スマホのカメラで読み取り</p></div>
+    </div>
+    <ol>
+      <li>スマホのカメラで右のQRコードを読み取ります（このパソコンと同じ claude.ai アカウントでログイン）。</li>
+      <li>コントローラー画面が開き、自動で接続します。</li>
+      <li>QRが使えないときは、スマホでこのゲームを開き「このスマホをコントローラーにする」を押して、上の4文字を入力します。</li>
+    </ol>
+    <p class="note">このパソコンの画面は開いたままにしてください。</p>
+    <div class="foot"><span class="state" id="pairState">準備中…</span><button class="pill primary" id="pairClose" type="button">閉じる（Esc）</button></div>
+  </div>
+</div>
 
 <div id="ctl" hidden>
   <div class="top">
@@ -107,6 +137,7 @@ footer{width:100%;max-width:1280px;color:var(--muted);font-size:.72rem;line-heig
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 
 <script>
 (() => {
@@ -1750,7 +1781,7 @@ async function initRoom(){
   roomStatus = 'ready'; if (G.role === 'screen') openScreenRoom();
 }
 async function openScreenRoom(){
-  if (!roomApi || roomNamed) return; G.roomCode = genCode();
+  if (!roomApi || roomNamed) return; G.roomCode = loadCode('wt-code') || genCode(); saveCode('wt-code', G.roomCode);
   try { roomNamed = await roomApi.join('wt-' + G.roomCode); } catch(e) { roomStatus = 'error'; return; }
   roomStatus = 'open';
   roomNamed.presence({role:'screen'});
@@ -1766,11 +1797,48 @@ function pushHudToPhone(){
 let hitSentAt = 0;
 function phoneEvent(name){ if (!roomNamed || G.role !== 'screen' || !G.phone.connected) return; const now = performance.now(); if (now - hitSentAt < 120) return; hitSentAt = now; roomNamed.emit('hit', {k:name}).catch(() => {}); }
 
+// ---- pairing panel (PC side)
+const PAGE_URL = 'https://claude.ai/artifact/FVsW3vD11YvdJ8sXruyQSx';
+function loadCode(k){ try { const v = localStorage.getItem(k) || ''; return /^[a-z0-9]{4}$/.test(v) ? v : ''; } catch(e) { return ''; } }
+function saveCode(k, v){ try { localStorage.setItem(k, v); } catch(e) {} }
+const pairEl = document.getElementById('pair'); let pairDrawn = '';
+function drawQr(code){
+  const wrap = document.getElementById('pairQrWrap'), cv = document.getElementById('pairQr');
+  if (typeof qrcode !== 'function'){ wrap.hidden = true; return; }
+  const q = qrcode(0, 'M'); q.addData(PAGE_URL + '#pad-' + code); q.make(); const n = q.getModuleCount(), m = 4, cell = Math.floor(400/(n + m*2)), size = cell*(n + m*2);
+  cv.width = cv.height = size; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0,0,size,size); c.fillStyle = '#000';
+  for (let y=0;y<n;y++) for (let x=0;x<n;x++) if (q.isDark(y,x)) c.fillRect((x+m)*cell, (y+m)*cell, cell, cell);
+}
+function refreshPair(){
+  if (pairEl.hidden) return;
+  const open = roomStatus === 'open'; const code = open ? G.roomCode : '';
+  document.getElementById('pairCode').textContent = code ? code.toUpperCase() : '----';
+  if (pairDrawn !== code){ pairDrawn = code; if (code) drawQr(code); }
+  document.getElementById('pairQrWrap').hidden = !code || typeof qrcode !== 'function';
+  const st = document.getElementById('pairState');
+  st.textContent = open ? (G.phone.connected ? 'スマホが接続されました。「閉じる」で遊べます' : 'スマホの接続を待っています…') : roomStatus === 'unavailable' ? 'この画面ではコードを出せません。claude.ai にログインしてゲームを開いてください' : roomStatus === 'error' ? '接続できませんでした。ページを再読み込みしてください' : '準備中…';
+  st.classList.toggle('on', open && G.phone.connected);
+}
+function openPair(){ pairEl.hidden = false; releasePointer(); if (G.screen === 'battle') G.pause = true; for (const k in keys) keys[k] = false; mouse.b0 = mouse.b2 = false; refreshPair(); document.getElementById('pairClose').focus(); }
+function closePair(){ pairEl.hidden = true; document.getElementById('pairClose').blur(); }
+function setupPairUI(){
+  document.getElementById('btnPair').addEventListener('click', e => { e.currentTarget.blur(); openPair(); });
+  document.getElementById('pairClose').addEventListener('click', closePair);
+  pairEl.addEventListener('click', e => { if (e.target === pairEl) closePair(); });
+  setInterval(refreshPair, 300);
+}
+// QR links end in #pad-XXXX: open straight into controller mode and connect once the room is ready
+function autoPadFromHash(){
+  const m = /^#pad-([a-z0-9]{4})$/i.exec(location.hash); if (!m) return false;
+  enterPadMode(); const code = m[1].toLowerCase(); document.getElementById('ctlCode').value = code.toUpperCase();
+  let tries = 0; const t = setInterval(() => { tries++; if (G.role !== 'pad'){ clearInterval(t); return; } if (roomApi){ clearInterval(t); padJoin(code); } else if (roomStatus === 'unavailable' || tries > 60){ clearInterval(t); document.getElementById('ctlStatus').textContent = 'この環境では使えません（claude.ai にログインして開いてください）'; } }, 250);
+  return true;
+}
 // ---- controller (pad) role
 const ctlEl = document.getElementById('ctl');
 const pad = {mx:0, my:0, cx:0, cy:0, h:0, c:[0,0,0,0,0,0,0,0], dirty:false, lastSend:0};
 function enterPadMode(){
-  G.role = 'pad'; ctlEl.hidden = false; releasePointer(); document.getElementById('ctlStatus').textContent = roomApi ? '未接続' : (roomStatus === 'init' ? '準備中…' : 'この環境では使えません');
+  G.role = 'pad'; ctlEl.hidden = false; releasePointer(); closePair(); { const inp = document.getElementById('ctlCode'); if (!inp.value) inp.value = loadCode('wt-pad-code').toUpperCase(); } document.getElementById('ctlStatus').textContent = roomApi ? '未接続' : (roomStatus === 'init' ? '準備中…' : 'この環境では使えません');
   try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch(e) {}
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch(e) {}
 }
@@ -1781,6 +1849,7 @@ async function padJoin(code){
   if (padRoom){ try { await padRoom.leave(); } catch(e) {} padRoom = null; }
   st.textContent = '接続中…';
   try { padRoom = await roomApi.join('wt-' + code); } catch(e) { st.textContent = '接続失敗: ' + ((e && e.code) || ''); return; }
+  saveCode('wt-pad-code', code);
   st.textContent = 'PCを探しています…'; padRoom.presence({role:'pad', mx:0, my:0, cx:0, cy:0, h:0, c:pad.c.slice()});
   padRoom.on('hit', () => { try { if (navigator.vibrate) navigator.vibrate(35); } catch(e) {} }, () => {});
   padRoom.onPeers(ch => { let found = false; for (const pr of ch.peers){ if (!pr.sameTab && pr.presence && pr.presence.role === 'screen'){ found = true; if (pr.presence.hud) padHud(pr.presence.hud); } } st.textContent = found ? 'PCと接続済み' : 'PCが見つかりません（コードを確認）'; st.classList.toggle('on', found); }, () => {});
@@ -1913,7 +1982,13 @@ function drawBanner(){
   if (G.pause){ ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,W,H); text('PAUSE', W/2, H/2-30, {size:54, weight:700, num:true, align:'center', color:'#ffffff'}); if (B.mode === 'practice'){ text('Enter / Esc：再開', W/2, H/2+20, {size:16, align:'center', color:'#dbe6f5'}); text('R：このステップをやり直す　　N：次のステップへ　　Backspace：コース・隊員選択へ', W/2, H/2+50, {size:16, align:'center', color:'#a8b4c8'}); } else text('Enter / Esc：再開　　Backspace：隊員選択に戻る', W/2, H/2+24, {size:16, align:'center', color:'#8494ad'}); }
 }
 function drawBackdrop(alpha){ ctx.fillStyle = 'rgba(5,8,15,' + (alpha === undefined ? 0.72 : alpha) + ')'; ctx.fillRect(0,0,W,H); }
-function roomLine(){ if (roomStatus === 'open') return 'スマホをコントローラーにする：同じリンクをスマホで開き「このデバイスをコントローラーにする」→ コード ' + G.roomCode.toUpperCase() + (G.phone.connected ? '　［接続中］' : ''); if (roomStatus === 'unavailable') return 'スマホコントローラーは claude.ai 上で開いたときに使えます'; return 'スマホコントローラー準備中…'; }
+function roomLine(){ if (roomStatus === 'open') return 'スマホ用コード ' + G.roomCode.toUpperCase() + (G.phone.connected ? '　［接続中］' : '　—　P キーでQRと手順を表示'); if (roomStatus === 'unavailable') return 'スマホコントローラーは claude.ai にログインして開いたときに使えます'; return 'スマホコントローラー準備中…'; }
+function drawCodeBox(y){
+  if (roomStatus !== 'open'){ text(roomLine(), W/2, y + 26, {size:14, align:'center', color:'#a8b4c8'}); return; }
+  ctx.fillStyle = 'rgba(6,10,20,0.85)'; rrect(W/2-250, y, 500, 58, 8); ctx.fill(); ctx.strokeStyle = G.phone.connected ? '#8af5d2' : '#4fd8ff'; ctx.lineWidth = 2; ctx.stroke();
+  text('スマホ用コード', W/2-230, y+20, {size:14, weight:700, color:'#a8b4c8'}); text(G.phone.connected ? 'スマホ接続中' : 'P キーでQRと手順', W/2-230, y+41, {size:12, color:G.phone.connected ? '#8af5d2' : '#8494ad'});
+  text(G.roomCode.toUpperCase().split('').join(' '), W/2+80, y+31, {size:40, weight:700, num:true, align:'center', color:'#ffffff'});
+}
 function drawTitle(){
   drawBackdrop(0.55); const t = G.t;
   text('WORLD TRIGGER', W/2, 190, {size:22, weight:600, num:true, align:'center', color:'#8af5d2'});
@@ -1923,8 +1998,8 @@ function drawTitle(){
   ['ランク戦（対CPU）', '練習・チュートリアル'].forEach((label, i) => { const y = 432 + i*46; const sel = G.titleIdx === i; if (sel){ ctx.fillStyle = 'rgba(79,216,255,0.14)'; rrect(W/2-190, y-19, 380, 38, 6); ctx.fill(); ctx.strokeStyle = '#4fd8ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
     text((sel ? '▶ ' : '') + label, W/2, y, {size:20, weight:700, align:'center', color: sel ? '#ffffff' : '#8494ad'}); });
   text('↑↓（W／S）で選んで Enter（ゲームパッドは十字キーと Start）', W/2, 520, {size:13, align:'center', color:'#8494ad'});
-  text(roomLine(), W/2, 548, {size:13, align:'center', color:'#a8b4c8'});
-  if (!threeOK) text('WebGL / three.js を読み込めませんでした。別のブラウザでお試しください。', W/2, 580, {size:14, align:'center', color:'#ff9d9d'});
+  drawCodeBox(540);
+  if (!threeOK) text('WebGL / three.js を読み込めませんでした。別のブラウザでお試しください。', W/2, 622, {size:14, align:'center', color:'#ff9d9d'});
   text('© 原作：葦原大介『ワールドトリガー』の非公式二次創作です。', W/2, H-30, {size:12, align:'center', color:'#5e6c86'});
 }
 const MODE_ITEMS = [
@@ -2053,6 +2128,8 @@ function renderUI(){
 }
 function update(dt){
   G.t += dt; if (kP.KeyM) muted = !muted;
+  if (!pairEl.hidden){ if (IN.backP || kP.KeyP) closePair(); return; }
+  if (kP.KeyP){ openPair(); return; }
   if (IN.lockP && G.screen === 'battle' && B && B.mode !== 'practice'){ G.lockOn = !G.lockOn; sfx('ui'); }
   switch (G.screen){
     case 'title': if (IN.upP || IN.downP){ G.titleIdx = 1 - G.titleIdx; sfx('ui'); } if (IN.confirmP){ G.gameMode = G.titleIdx === 1 ? 'practice' : 'battle'; G.menuIdx = 0; G.screen = 'mode'; sfx('ui'); } break;
@@ -2080,11 +2157,11 @@ function frame(now){
 // ---- boot
 const ok = initThree();
 if (ok){ loadAnimAsset(); }
-setupPadUI(); initRoom();
+setupPadUI(); setupPairUI(); initRoom();
 try { if (document.fonts && document.fonts.load){ document.fonts.load('900 40px "Zen Kaku Gothic New"'); document.fonts.load('700 40px "Rajdhani"'); } } catch(e) {}
 try { const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({picks:G.picks.slice(), diff:G.diff, target:G.target, timeLimit:G.timeLimit, mapIdx:G.mapIdx, lockOn:G.lockOn}));
   const hd = hot && hot.data; if (hd && Array.isArray(hd.picks) && hd.picks.length === 2){ G.picks = hd.picks.map(v => clamp(v|0, 0, CHARS.length-1)); if (typeof hd.diff === 'number') G.diff = clamp(hd.diff|0,0,2); if (typeof hd.target === 'number') G.target = clamp(hd.target|0,1,5); if (typeof hd.timeLimit === 'number') G.timeLimit = hd.timeLimit; if (typeof hd.mapIdx === 'number') G.mapIdx = hd.mapIdx; if (typeof hd.lockOn === 'boolean') G.lockOn = hd.lockOn; } } catch(e) {}
-if (location.hash === '#controller') enterPadMode();
+if (!autoPadFromHash() && location.hash === '#controller') enterPadMode();
 let autopilot = false;
 window.WT_DEBUG = { practice:(course, ci) => { G.picks[0] = ci|0; G.custom = [null,null]; startPractice(course); }, pr:() => PR ? {course:PR.course, idx:PR.idx, n:PR.steps.length, key:PR.steps[PR.idx] && PR.steps[PR.idx].key, count:PR.count, need:PR.need, finished:PR.finished, kills:PR.stats.kills, dummies:B.players.length - 1} : null, skip:() => { if (PR && PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); }, ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
 requestAnimationFrame(frame);
