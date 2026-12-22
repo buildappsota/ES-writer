@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .DS_Store
 *.json
+
+# game assets (glTF JSON models and motion data) must be committed
+!world-trigger-3d/models/**/*.json
+!world-trigger-3d/models/*.json

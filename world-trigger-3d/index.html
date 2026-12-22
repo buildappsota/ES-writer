@@ -216,17 +216,18 @@ const SFX = { shot:['square',900,300,0.08,0.04], slash:['sawtooth',520,120,0.12,
 function sfx(name){ if (!AC || muted) return; const P = SFX[name]; if (!P) return; if (AC.state === 'suspended') AC.resume(); const t = AC.currentTime; const o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination); o.type = P[0]; o.frequency.setValueAtTime(P[1], t); o.frequency.exponentialRampToValueAtTime(Math.max(20,P[2]), t+P[3]); g.gain.setValueAtTime(P[4], t); g.gain.exponentialRampToValueAtTime(0.0001, t+P[3]); o.start(t); o.stop(t+P[3]+0.02); }
 
 // ---------- global state
-const G = { screen:'title', autoTrig:true, diff:0, target:2, timeLimit:90, mapIdx:-1, picks:[0,5], custom:[null,null], sel:{cursor:[0,5], locked:[false,false], stage:0}, edit:null, menuIdx:0, pause:false, t:0, lockOn:true, camA:0, camPitch:0.18, roomCode:'', phone:{connected:false, lastSeen:0}, role:'screen' };
+const G = { screen:'title', gameMode:'battle', course:'attacker', titleIdx:0, autoTrig:true, diff:0, target:2, timeLimit:90, mapIdx:-1, picks:[0,5], custom:[null,null], sel:{cursor:[0,5], locked:[false,false], stage:0}, edit:null, menuIdx:0, pause:false, t:0, lockOn:true, camA:0, camPitch:0.18, roomCode:'', phone:{connected:false, lastSeen:0}, role:'screen' };
 const DIFF_NAMES = ['かんたん','ふつう','つよい'];
 const DIFFS = [ {think:0.4, react:0.6, dodge:0.35, acc:0.45, aggr:0.5, sw:0.25, taken:0.55}, {think:0.22, react:0.3, dodge:0.7, acc:0.75, aggr:0.8, sw:0.12, taken:0.8}, {think:0.12, react:0.14, dodge:0.95, acc:1.0, aggr:1.0, sw:0.06, taken:1.0} ];
 let B = null;
 
 function emptyInput(){ return {slotMain:-1, slotSub:-1, dx:0, dy:0, lx:0, ly:0, main:false, sub:false, swMain:false, swSub:false, jump:false, mainP:false, subP:false, swMainP:false, swSubP:false, jumpP:false, lockP:false, mainR:false, subR:false, upP:false, downP:false, leftP:false, rightP:false, confirmP:false, backP:false, mx:0, mz:0}; }
 
-function makePlayer(i){
-  const c = CHARS[G.picks[i]]; const set = G.custom[i] || {main:c.main, sub:c.sub};
+function makePlayer(i){ return makeEntity(CHARS[G.picks[i]], G.custom[i], i === 0 ? 0 : 1, i); }
+function makeEntity(c, custom, team, i){
+  const set = custom || {main:c.main, sub:c.sub};
   const [tr, atk, def, mob, tech, rng] = c.st; const trc = clamp(tr, 2, 20);
-  const p = { id:i, char:c, color: i === 0 ? '#4fd8ff' : '#ffa348', colorN: i === 0 ? 0x4fd8ff : 0xffa348, x:0, y:0, z:0, vy:0, grounded:true, r:0.5, h:1.8, vx:0, vz:0, px:0, pz:0,
+  const p = { id:i, team, target:null, char:c, color: team === 0 ? '#4fd8ff' : '#ffa348', colorN: team === 0 ? 0x4fd8ff : 0xffa348, x:0, y:0, z:0, vy:0, grounded:true, r:0.5, h:1.8, vx:0, vz:0, px:0, pz:0,
     body:100, bodyMax:100, trion:0, trionMax: 60 + trc*8,
     bulletMul: 0.85 + trc*0.03, bulletR: 1 + (trc-7)*0.04, meleeMul: 0.8 + atk*0.03, shieldMul: (0.8 + def*0.03)*(0.9 + trc*0.02), speed: 5 + mob*0.35, cdMul: 1.08 - tech*0.01, rangeMul: 1 + (rng-5)*0.02,
     main:{slots:set.main.filter(x => x && TRIGGERS[x]), idx:0, hold:0, charge:0, lastPress:-9}, sub:{slots:set.sub.filter(x => x && TRIGGERS[x]), idx:0, hold:0, charge:0, lastPress:-9},
@@ -241,7 +242,8 @@ function startBattle(){
   const map = MAPS[G.mapIdx >= 0 ? G.mapIdx : Math.floor(Math.random()*MAPS.length)];
   map.rectsObj = map.rects.map(r => ({x:r[0], z:r[1], w:r[2], d:r[3], h:r[4]}));
   if (B) destroyBattleScene();
-  B = { map, players:[makePlayer(0), makePlayer(1)], bullets:[], fx:[], pops:[], walls:[], wires:[], score:[0,0], round:1, time:G.timeLimit, phase:'countdown', phaseT:3.4, banner:null, shake:0, winner:-1 };
+  PR = null; setEnv('night');
+  B = { mode:'battle', map, players:[makePlayer(0), makePlayer(1)], bullets:[], fx:[], pops:[], walls:[], wires:[], markers:[], score:[0,0], round:1, time:G.timeLimit, phase:'countdown', phaseT:3.4, banner:null, shake:0, winner:-1 };
   aiInit(B.players[1], DIFFS[G.diff]); if (autopilot) aiInit(B.players[0], DIFFS[G.diff]);
   buildBattleScene(); resetRound(); G.screen = 'battle'; G.pause = false;
 }
@@ -260,9 +262,17 @@ function resetRound(){
   B.bullets.length = 0; B.walls.length = 0; B.wires.length = 0; B.fx.length = 0; B.pops.length = 0;
   B.time = G.timeLimit; B.phase = 'countdown'; B.phaseT = 3.4; B.banner = null;
 }
-const enemyOf = p => B.players[1-p.id];
+const enemyOf = p => p.team === 0 ? ((p.target && !p.target.removed) ? p.target : (B.anchor || B.players[1])) : B.players[0];
+function foesOf(p){ return B.players.filter(q => q.team !== p.team && !q.removed); }
 function allRects(){ const a = B.map.rectsObj.slice(); for (const w of B.walls) a.push(w); return a; }
-function hasLOS(a,b){ for (const r of allRects()) if (segRect(a.x,a.z,b.x,b.z,r)) return false; return true; }
+function segRectT(x1,z1,x2,z2,r){
+  let t0 = 0, t1 = 1; const dx = x2-x1, dz = z2-z1; const p = [-dx, dx, -dz, dz], q = [x1-r.x, r.x+r.w-x1, z1-r.z, r.z+r.d-z1];
+  for (let i=0;i<4;i++){ if (p[i] === 0){ if (q[i] < 0) return null; } else { const t = q[i]/p[i]; if (p[i] < 0){ if (t > t1) return null; if (t > t0) t0 = t; } else { if (t < t0) return null; if (t < t1) t1 = t; } } }
+  return [t0, t1];
+}
+function hasLOS(a,b){ const ya = (a.y || 0) + 1.4, yb = (b.y || 0) + 1.0;
+  for (const r of allRects()){ const tt = segRectT(a.x,a.z,b.x,b.z,r); if (!tt) continue; if (r.h === undefined) return false; if (Math.min(ya + (yb-ya)*tt[0], ya + (yb-ya)*tt[1]) < r.h) return false; }
+  return true; }
 function canLock(p,e){ return e.marked > 0 || !e.bagworm || hasLOS(p,e); }
 function hasTrigger(p,id){ return p.main.slots.includes(id) || p.sub.slots.includes(id); }
 function activeId(p,hand){ return p[hand].slots[p[hand].idx] || null; }
@@ -292,7 +302,7 @@ function applyHit(t,dmg,sx,sy,sz,kind,att,opt){
   opt = opt || {}; if (t.bailed || dmg <= 0 || B.phase !== 'fight') return false;
   if (shieldBlocks(t,sx,sz)){
     const ray = t.shieldMode === 'raygust'; const mul = (opt.shieldMul || 1)*(ray ? 0.5 : 1);
-    t.shield.hp -= dmg*mul; spend(t, dmg*0.2*(ray ? 0.5 : 1)); t.stats.blocked += dmg;
+    t.shield.hp -= dmg*mul; spend(t, dmg*0.2*(ray ? 0.5 : 1)); t.stats.blocked += dmg; if (B.mode === 'practice') practiceEvent(t.id === 0 ? 'block' : 'shieldHit', {t, att, trig:opt.trig, broke:t.shield.hp <= 0});
     addFx({type:'shieldHit', p:t, t:0, dur:0.22}); sfx('shield');
     if (t.shield.hp <= 0){ t.shield.hp = 0; t.shield.broken = 1.4; t.shieldActive = false; t.shield.idle = 0;
       hitFx(t.x + Math.cos(t.shieldAng)*1.2, t.y+1.1, t.z + Math.sin(t.shieldAng)*1.2, t.color, 14); pop(t.x, t.y+2.3, t.z, ray ? 'レイガスト破損' : 'シールド破壊', '#ffffff', 16); sfx('hit'); B.shake = Math.max(B.shake, 0.3);
@@ -303,23 +313,23 @@ function applyHit(t,dmg,sx,sy,sz,kind,att,opt){
 }
 function damageBody(t,dmg,att,kind,sx,sy,sz,opt){
   if (t.id === 0 && !t.ai) dmg *= DIFFS[G.diff].taken;
-  dmg = Math.round(dmg*10)/10; t.body -= dmg; t.anim.hitT = 0.3; t.anim.hitSeq++; t.anim.hitBig = dmg >= 30; t.leak = Math.max(t.leak, kind === 'melee' ? 4 : 2.5);
+  dmg = Math.round(dmg*10)/10; if (B.mode === 'practice') practiceEvent(t.id === 0 ? 'hurt' : 'hit', {t, att, kind, dmg, trig:opt && opt.trig, hand:opt && opt.hand}); t.body -= dmg; t.anim.hitT = 0.3; t.anim.hitSeq++; t.anim.hitBig = dmg >= 30; t.leak = Math.max(t.leak, kind === 'melee' ? 4 : 2.5);
   att.stats.dmg += dmg; att.stats.hits++; pop(t.x + rnd(-0.4,0.4), t.y+2.1, t.z, String(Math.round(dmg)), att.color, kind === 'sniper' || dmg >= 30 ? 26 : 18);
   hitFx(sx, sy, sz, '#ffffff', 8); B.shake = Math.max(B.shake, kind === 'explosion' ? 0.5 : 0.22); sfx('hit'); phoneEvent('hit');
   if (opt && opt.knock) knockback(t, Math.atan2(t.z-sz, t.x-sx), opt.knock);
   if (t.body <= 0){ t.body = 0; bailOut(t, 'トリオン体 活動限界'); }
 }
 function bailOut(t, reason){
-  if (t.bailed) return; t.bailed = true; t.bailT = 0; t.bailReason = reason; B.score[1-t.id]++;
+  if (t.bailed) return; t.bailed = true; t.bailT = 0; t.bailReason = reason; if (B.mode === 'practice'){ practiceDown(t, reason); return; } B.score[1-t.id]++;
   if (B.phase === 'fight'){ B.phase = 'bailout'; B.phaseT = 2.8; }
   banner(t.char.name + '　緊急脱出', reason, 2.6); sfx('bail'); B.shake = 0.6;
   addFx({type:'bail', x:t.x, y:t.y, z:t.z, t:0, dur:1.4, color:t.colorN, p:t});
   for (let i=0;i<30;i++) addSpark(t.x + rnd(-0.4,0.4), t.y + rnd(0.2,1.8), t.z + rnd(-0.4,0.4), rnd(-3,3), rnd(2,9), rnd(-3,3), t.color, rnd(0.8,1.4));
 }
 function chargeAttackFor(p,tid){
-  if (tid === 'kogetsu' && hasTrigger(p,'senku')) return {name:'旋空弧月', range:TRIGGERS.senku.range*(p.char.flags.senkuMul||1), dmg:TRIGGERS.senku.dmg, cost:TRIGGERS.senku.cost, cd:TRIGGERS.senku.cd, time:TRIGGERS.senku.chargeTime};
-  if (tid === 'kogetsu_spear' && hasTrigger(p,'senku')) return {name:'旋空弧月', range:TRIGGERS.senku.range*1.1, dmg:TRIGGERS.senku.dmg, cost:TRIGGERS.senku.cost, cd:TRIGGERS.senku.cd, time:TRIGGERS.senku.chargeTime};
-  if (tid === 'scorpion' && p.char.flags.mantis) return {name:'マンティス', range:9, dmg:18, cost:2, cd:0.8, time:0.25};
+  if (tid === 'kogetsu' && hasTrigger(p,'senku')) return {key:'senku', name:'旋空弧月', range:TRIGGERS.senku.range*(p.char.flags.senkuMul||1), dmg:TRIGGERS.senku.dmg, cost:TRIGGERS.senku.cost, cd:TRIGGERS.senku.cd, time:TRIGGERS.senku.chargeTime};
+  if (tid === 'kogetsu_spear' && hasTrigger(p,'senku')) return {key:'senku', name:'旋空弧月', range:TRIGGERS.senku.range*1.1, dmg:TRIGGERS.senku.dmg, cost:TRIGGERS.senku.cost, cd:TRIGGERS.senku.cd, time:TRIGGERS.senku.chargeTime};
+  if (tid === 'scorpion' && p.char.flags.mantis) return {key:'mantis', name:'マンティス', range:9, dmg:18, cost:2, cd:0.8, time:0.25};
   return null;
 }
 function meleeHitCheck(p,e,range,half,dmg,opt){
@@ -334,14 +344,15 @@ function cutThings(p,range,half,dmg){
 function doMelee(p,T,hand){
   const e = enemyOf(p); p.chameleon = false; setCd(p, hand+':'+T.id, T.cd); p.anim.swingDur = T.id === 'scorpion' ? 0.2 : 0.28; p.anim.swing = p.anim.swingDur; p.anim.swingHand = hand; p.anim.swingKind = T.id === 'kogetsu_spear' ? 'thrust' : 'slash'; p.anim.slashAlt = !p.anim.slashAlt; p.anim.swingSeq++;
   addFx({type:'slash', p, ang:p.aim, range:T.range+p.r, half:T.half, t:0, dur:0.18, color:p.colorN, w:T.id === 'scorpion' ? 0.12 : 0.2, y:1.2}); sfx('slash');
-  meleeHitCheck(p, e, T.range + (p.ai ? 0 : 0.6), T.half + (p.ai ? 0 : 0.3), T.dmg*p.meleeMul, {shieldMul:1.5, knock:0.8});
+  for (const f of foesOf(p)) meleeHitCheck(p, f, T.range + (p.ai ? 0 : 0.6), T.half + (p.ai ? 0 : 0.3), T.dmg*p.meleeMul, {shieldMul:1.5, knock:0.8, trig:T.id, hand});
   cutThings(p, T.range, T.half, T.dmg);
 }
 function doChargeAttack(p,hand,T,ca){
   const e = enemyOf(p); p.chameleon = false; spend(p, ca.cost); setCd(p, 'charge:'+T.id, ca.cd); setCd(p, hand+':'+T.id, T.cd); p.anim.swingDur = 0.38; p.anim.swing = 0.38; p.anim.swingHand = hand; p.anim.swingKind = 'senku'; p.anim.swingSeq++;
   addFx({type:'slash', p, ang:p.aim, range:ca.range+p.r, half:0.5, t:0, dur:0.35, color:0xffffff, w:0.35, y:1.2, senku:true}); sfx('slash'); sfx('snipe');
   pop(p.x, p.y+2.6, p.z, ca.name, p.color, 16);
-  meleeHitCheck(p, e, ca.range, 0.5, ca.dmg*p.meleeMul, {shieldMul:3, breakThrough:true, throughWalls:true, knock:2.5});
+  for (const f of foesOf(p)) meleeHitCheck(p, f, ca.range, 0.5, ca.dmg*p.meleeMul, {shieldMul:3, breakThrough:true, throughWalls:true, knock:2.5, trig:ca.key, hand});
+  if (B.mode === 'practice' && p.id === 0) practiceEvent('charge', {key:ca.key});
   cutThings(p, ca.range, 0.5, ca.dmg*2);
 }
 function aimPointFor(p,speed){
@@ -364,7 +375,7 @@ function makeBullet(p,T,tx,ty,tz,dmgMul,spread){
   const b = { owner:p.id, type:T.id, T, x:p.x + Math.cos(a)*(p.r+0.5), y:sy, z:p.z + Math.sin(a)*(p.r+0.5), vx:Math.cos(a)*speed, vz:Math.sin(a)*speed, vy:vyn*speed, speed,
     r:T.r*p.bulletR, dmg:T.dmg*p.bulletMul*dmgMul, blast:T.blast ? {r:T.blast.r*(0.8+0.2*p.bulletR), dmg:T.blast.dmg*p.bulletMul*dmgMul} : null,
     life:T.life*p.rangeMul*(p.char.flags.gunRange||1), mode:T.path, turn:T.turn || 0, color:p.colorN, colorS:p.color, shieldMul:T.shieldMul || 1, breakThrough:!!T.breakThrough, knock:T.knock || 0,
-    heavy:T.heavy || 0, mark:T.mark || 0, ignoreShield:!!T.ignoreShield, sniper:T.kind === 'sniper', t:0, ty, mesh:null };
+    heavy:T.heavy || 0, mark:T.mark || 0, ignoreShield:!!T.ignoreShield, sniper:T.kind === 'sniper', t:0, ty, mesh:null, tgt:enemyOf(p) };
   if (b.blast) b.life = Math.min(b.life, d/speed + 0.03);
   if (T.path === 'viper'){
     const tx2 = p.x + Math.cos(a)*d, tz2 = p.z + Math.sin(a)*d; const side = p.viperSide; p.viperSide *= -1;
@@ -398,7 +409,7 @@ function fireSniper(p,T,hand){
 function inputDir(p){ const i = p.input; const l = Math.hypot(i.mx, i.mz); if (l < 0.2) return [Math.cos(p.aim), Math.sin(p.aim)]; return [i.mx/l, i.mz/l]; }
 function startDash(p,T,hand,dir,attack){
   spend(p, T.cost); setCd(p, hand+':'+T.id, T.cd); const sp = T.distance/T.dur;
-  p.dash = {t:T.dur, vx:dir[0]*sp, vz:dir[1]*sp, attack, hitDone:false}; p.dashN++; if (attack){ p.chameleon = false; p.anim.swingDur = T.dur + 0.1; p.anim.swing = p.anim.swingDur; p.anim.swingSeq++; p.anim.swingHand = raygustActive(p) && activeId(p,'sub') === 'raygust' ? 'sub' : 'main'; p.anim.swingKind = 'thrust'; } sfx('dash'); p.vy = Math.max(p.vy, 0);
+  p.dash = {t:T.dur, vx:dir[0]*sp, vz:dir[1]*sp, attack, hitDone:false}; p.dashN++; if (B.mode === 'practice' && p.id === 0) practiceEvent('dash', {trig:T.id}); if (attack){ p.chameleon = false; p.anim.swingDur = T.dur + 0.1; p.anim.swing = p.anim.swingDur; p.anim.swingSeq++; p.anim.swingHand = raygustActive(p) && activeId(p,'sub') === 'raygust' ? 'sub' : 'main'; p.anim.swingKind = 'thrust'; } sfx('dash'); p.vy = Math.max(p.vy, 0);
   addFx({type:'dash', x:p.x, y:p.y+0.9, z:p.z, t:0, dur:0.3, color:p.colorN, dx:dir[0], dz:dir[1]});
 }
 function doBlink(p,T,hand){
@@ -496,7 +507,7 @@ function updateHand(p,hand,dt){
     case 'dash': if (pr && cdReady(p,key) && p.heavy <= 0 && p.trion > T.cost) startDash(p, T, hand, inputDir(p), null); break;
     case 'blink': if (pr && cdReady(p,key) && p.heavy <= 0 && p.trion > T.cost) doBlink(p, T, hand); break;
     case 'thruster': if (pr && cdReady(p,key) && p.heavy <= 0 && p.trion > T.cost){ const atk = raygustActive(p) ? {dmg:T.dmg*p.meleeMul} : null; startDash(p, T, hand, [Math.cos(p.aim), Math.sin(p.aim)], atk); } break;
-    case 'toggle': if (pr){ if (tid === 'bagworm') p.bagworm = !p.bagworm; else if (tid === 'chameleon') p.chameleon = !p.chameleon; sfx('ui'); } break;
+    case 'toggle': if (pr){ if (tid === 'bagworm') p.bagworm = !p.bagworm; else if (tid === 'chameleon') p.chameleon = !p.chameleon; sfx('ui'); if (B.mode === 'practice' && p.id === 0) practiceEvent('toggle', {trig:tid, on:tid === 'bagworm' ? p.bagworm : p.chameleon}); } break;
     case 'place': if (pr && cdReady(p,key) && p.trion > T.cost){ if (tid === 'spider') placeWire(p, T, hand); else placeWall(p, T, hand); } break;
   }
 }
@@ -510,22 +521,24 @@ function updatePlayer(p,dt){
   if (p.chameleon) spend(p, TRIGGERS.chameleon.drain*dt);
   if (p.bagworm) spend(p, 0.35*dt);
   if (p.shield.broken > 0) p.shield.broken -= dt;
-  p.lock = canLock(p, e); if (p.lock) p.aim = Math.atan2(e.z-p.z, e.x-p.x); else if (p.id === 0 && !G.lockOn) p.aim = G.camA;
+  p.lock = !!e && !e.bailed && canLock(p, e); if (p.lock) p.aim = Math.atan2(e.z-p.z, e.x-p.x); else if (p.id === 0 && (!G.lockOn || !e || e.bailed)) p.aim = G.camA;
   if (p.id === 0 && !G.lockOn && p.lock) p.aim = G.camA;
   p.charging = false; p.chargingCube = false; p.chargeLabel = ''; p.shieldCount = 0; p.shieldActive = false; p.shieldMode = '';
-  if (p.input.swMainP){ cycleHand(p,'main'); p.manualUntil.main = G.t + 5; } if (p.input.swSubP){ cycleHand(p,'sub'); p.manualUntil.sub = G.t + 5; }
-  if (p.input.slotMain >= 0){ setHand(p,'main',p.input.slotMain); p.manualUntil.main = G.t + 5; } if (p.input.slotSub >= 0){ setHand(p,'sub',p.input.slotSub); p.manualUntil.sub = G.t + 5; }
+  const mu = h => Math.max(p.manualUntil[h], G.t + 5); const pev = h => { if (B.mode === 'practice' && p.id === 0) practiceEvent('switch', {hand:h}); };
+  if (p.input.swMainP){ cycleHand(p,'main'); p.manualUntil.main = mu('main'); pev('main'); } if (p.input.swSubP){ cycleHand(p,'sub'); p.manualUntil.sub = mu('sub'); pev('sub'); }
+  if (p.input.slotMain >= 0){ setHand(p,'main',p.input.slotMain); p.manualUntil.main = mu('main'); pev('main'); } if (p.input.slotSub >= 0){ setHand(p,'sub',p.input.slotSub); p.manualUntil.sub = mu('sub'); pev('sub'); }
   if (G.autoTrig && !p.ai && !p.input.main && !p.input.sub && p.dash.t <= 0) autoPick(p);
   updateHand(p,'main',dt); updateHand(p,'sub',dt);
   let mx = 0, mz = 0;
   if (p.dash.t > 0){
     p.dash.t -= dt; mx = p.dash.vx*dt; mz = p.dash.vz*dt; p.moving = true;
-    if (p.dash.attack && !p.dash.hitDone && !e.bailed && dist2(p.x,p.z,e.x,e.z) < p.r+e.r+1.2 && Math.abs(e.y-p.y) < 2){ p.dash.hitDone = true; applyHit(e, p.dash.attack.dmg, p.x, p.y+1.2, p.z, 'melee', p, {shieldMul:2, knock:3}); addFx({type:'slash', p, ang:p.aim, range:p.r+2.2, half:0.9, t:0, dur:0.2, color:p.colorN, w:0.25, y:1.2}); }
+    const de = p.dash.attack && !p.dash.hitDone ? foesOf(p).find(f => !f.bailed && dist2(p.x,p.z,f.x,f.z) < p.r+f.r+1.2 && Math.abs(f.y-p.y) < 2) : null;
+    if (de){ p.dash.hitDone = true; applyHit(de, p.dash.attack.dmg, p.x, p.y+1.2, p.z, 'melee', p, {shieldMul:2, knock:3, trig:'thruster'}); addFx({type:'slash', p, ang:p.aim, range:p.r+2.2, half:0.9, t:0, dur:0.2, color:p.colorN, w:0.25, y:1.2}); }
   } else if (p.stun <= 0){
     let dx = p.input.mx, dz = p.input.mz; const l = Math.hypot(dx,dz); if (l > 1){ dx /= l; dz /= l; }
     const sp = p.speed*(p.heavy > 0 ? 0.3 : 1)*(p.charging ? 0.5 : 1)*(p.shieldActive ? 0.85 : 1)*(p.chargingCube ? 0.8 : 1);
     mx = dx*sp*dt; mz = dz*sp*dt; p.moving = l > 0.2;
-    if (p.input.jumpP && p.grounded && p.heavy <= 0){ p.vy = 9; p.grounded = false; sfx('jump'); }
+    if (p.input.jumpP && p.grounded && p.heavy <= 0){ p.vy = 9; p.grounded = false; sfx('jump'); if (B.mode === 'practice' && p.id === 0) practiceEvent('jump', {}); }
   } else p.moving = false;
   // vertical
   p.vy -= 22*dt; p.y += p.vy*dt; if (p.y <= 0){ p.y = 0; p.vy = 0; p.grounded = true; } else p.grounded = false;
@@ -535,7 +548,7 @@ function updatePlayer(p,dt){
 }
 function explode(b){
   const bl = b.blast; addFx({type:'boom', x:b.x, y:b.y, z:b.z, r:bl.r, t:0, dur:0.45, color:b.color}); sfx('boom'); B.shake = Math.max(B.shake, 0.5); const me = B.players[b.owner];
-  for (const t of B.players){ if (t.id === b.owner || t.bailed) continue; const d = Math.hypot(b.x-t.x, b.y-(t.y+0.9), b.z-t.z); if (d < bl.r + t.r){ const fall = 1 - 0.5*clamp((d-t.r)/bl.r, 0, 1); applyHit(t, bl.dmg*fall, b.x, b.y, b.z, 'explosion', me, {shieldMul:1.5, knock:1.5}); } }
+  for (const t of B.players){ if (!me || t.team === me.team || t.bailed || t.removed) continue; const d = Math.hypot(b.x-t.x, b.y-(t.y+0.9), b.z-t.z); if (d < bl.r + t.r){ const fall = 1 - 0.5*clamp((d-t.r)/bl.r, 0, 1); applyHit(t, bl.dmg*fall, b.x, b.y, b.z, 'explosion', me, {shieldMul:1.5, knock:1.5, trig:b.type}); } }
   for (const w of B.walls){ const nx = clamp(b.x,w.x,w.x+w.w), nz = clamp(b.z,w.z,w.z+w.d); if (dist2(b.x,b.z,nx,nz) < bl.r) w.hp -= bl.dmg; }
   for (let i=B.wires.length-1;i>=0;i--){ const w = B.wires[i]; if (segCircleDist(w.x1,w.z1,w.x2,w.z2,b.x,b.z) < bl.r) removeWire(i); }
 }
@@ -543,7 +556,8 @@ function killBullet(i){ const b = B.bullets[i]; if (b.mesh && threeOK) scene.rem
 function updateBullets(dt){
   for (let i=B.bullets.length-1;i>=0;i--){
     const b = B.bullets[i]; b.t += dt; b.life -= dt; let dead = false;
-    const steps = Math.max(1, Math.ceil(b.speed*dt/0.8)); const sdt = dt/steps; const tgt = B.players[1-b.owner];
+    const owner = B.players[b.owner]; if (!owner){ killBullet(i); continue; }
+    const steps = Math.max(1, Math.ceil(b.speed*dt/0.8)); const sdt = dt/steps; const tgt = (b.tgt && !b.tgt.removed) ? b.tgt : enemyOf(owner);
     for (let s=0; s<steps && !dead; s++){
       if (b.mode === 'curve'){ b.s += b.speed*sdt; const c = curvePos(b.curve, b.s); b.vx = c.tx*b.speed; b.vz = c.tz*b.speed; b.x = c.x; b.z = c.z; b.y += ((tgt.y+1.1) - b.y)*Math.min(1, 3*sdt);
         if (c.end){ if (b.blast){ explode(b); dead = true; break; } b.mode = b.after; b.life = Math.min(b.life, 1.0); } }
@@ -557,11 +571,12 @@ function updateBullets(dt){
       if (dead) break;
       for (const w of B.walls) if (b.y < w.h && circleRect(b.x,b.z,b.r,w)){ w.hp -= b.dmg + (b.blast ? b.blast.dmg : 0); if (b.blast) explode(b); else hitFx(b.x,b.y,b.z,b.colorS,3); dead = true; break; }
       if (dead) break;
-      if (B.phase === 'fight' && !tgt.bailed && dist2(b.x,b.z,tgt.x,tgt.z) < b.r + tgt.r + 0.15 && b.y > tgt.y - 0.2 && b.y < tgt.y + tgt.h + 0.3){
-        const me = B.players[b.owner];
-        if (b.heavy){ if (b.ignoreShield || !shieldBlocks(tgt,b.x,b.z)){ tgt.heavy = Math.max(tgt.heavy, b.heavy); tgt.dash.t = 0; pop(tgt.x, tgt.y+2.2, tgt.z, '鉛弾 命中', '#d0d0d0', 16); sfx('hit'); } else applyHit(tgt, 1, b.x, b.y, b.z, 'bullet', me, {}); }
-        else if (b.mark){ tgt.marked = b.mark; pop(tgt.x, tgt.y+2.2, tgt.z, 'マーキング', '#ffffff', 16); sfx('hit'); }
-        else applyHit(tgt, b.dmg, b.x, b.y, b.z, b.sniper ? 'sniper' : 'bullet', me, {shieldMul:b.shieldMul, breakThrough:b.breakThrough, knock:b.knock});
+      let hv = null; if (B.phase === 'fight') for (const f of foesOf(owner)) if (!f.bailed && dist2(b.x,b.z,f.x,f.z) < b.r + f.r + 0.15 && b.y > f.y - 0.2 && b.y < f.y + f.h + 0.3){ hv = f; break; }
+      if (hv){
+        const me = owner;
+        if (b.heavy){ if (b.ignoreShield || !shieldBlocks(hv,b.x,b.z)){ hv.heavy = Math.max(hv.heavy, b.heavy); hv.dash.t = 0; pop(hv.x, hv.y+2.2, hv.z, '鉛弾 命中', '#d0d0d0', 16); sfx('hit'); } else applyHit(hv, 1, b.x, b.y, b.z, 'bullet', me, {trig:b.type}); }
+        else if (b.mark){ hv.marked = b.mark; pop(hv.x, hv.y+2.2, hv.z, 'マーキング', '#ffffff', 16); sfx('hit'); }
+        else applyHit(hv, b.dmg, b.x, b.y, b.z, b.sniper ? 'sniper' : 'bullet', me, {shieldMul:b.shieldMul, breakThrough:b.breakThrough, knock:b.knock, trig:b.type});
         if (b.blast) explode(b); else hitFx(b.x,b.y,b.z,b.colorS,4); dead = true; break;
       }
     }
@@ -572,7 +587,8 @@ function updateBullets(dt){
 function updateField(dt){
   for (let i=B.walls.length-1;i>=0;i--){ const w = B.walls[i]; w.life -= dt; if (w.hp <= 0 || w.life <= 0){ hitFx(w.x+w.w/2, 1.5, w.z+w.d/2, w.color, 10); if (w.mesh) scene.remove(w.mesh); B.walls.splice(i,1); } else if (w.mesh) syncWallMesh(w); }
   for (let i=B.wires.length-1;i>=0;i--){ const w = B.wires[i]; w.life -= dt; if (w.life <= 0){ removeWire(i); continue; }
-    const e = B.players[1-w.owner]; if (!e.bailed && e.wireCd <= 0 && e.y < 1.2 && segCircleDist(w.x1,w.z1,w.x2,w.z2,e.x,e.z) <= e.r+0.15){ e.stun = 0.65; e.wireCd = 1.2; e.dash.t = 0; pop(e.x, e.y+2.2, e.z, 'スパイダー 拘束', w.color, 16); hitFx(e.x,e.y+1,e.z,w.color,6); sfx('hit'); removeWire(i); } }
+    const wo = B.players[w.owner]; if (!wo){ removeWire(i); continue; } const e = foesOf(wo).find(f => !f.bailed && f.wireCd <= 0 && f.y < 1.2 && segCircleDist(w.x1,w.z1,w.x2,w.z2,f.x,f.z) <= f.r+0.15);
+    if (e){ e.stun = 0.65; e.wireCd = 1.2; e.dash.t = 0; pop(e.x, e.y+2.2, e.z, 'スパイダー 拘束', w.color, 16); hitFx(e.x,e.y+1,e.z,w.color,6); sfx('hit'); removeWire(i); } }
   updateFx(dt);
   for (let i=B.pops.length-1;i>=0;i--){ const f = B.pops[i]; f.t += dt; f.y += 1.2*dt; if (f.t >= f.dur) B.pops.splice(i,1); }
   if (B.banner){ B.banner.t += dt; if (B.banner.t > B.banner.dur) B.banner = null; }
@@ -587,6 +603,7 @@ function timeUp(){
 }
 function updateBattle(dt){
   if (G.pause) return;
+  if (B.mode === 'practice'){ if (!PR.finished || true) updatePractice(dt); return; }
   const p1 = B.players[0], p2 = B.players[1];
   p1.input = (autopilot && p1.ai) ? aiInput(p1, dt) : IN; p2.input = aiInput(p2, dt);
   if (B.phase === 'countdown'){
@@ -607,6 +624,275 @@ function updateBattle(dt){
       else { B.round++; resetRound(); }
     }
   }
+}
+
+// =====================================================================
+//  PRACTICE MODE & TUTORIALS — white training room with training dummies
+//  (original dummy design; course content written for this game)
+// =====================================================================
+const DUMMY_CHAR = {id:'dummy', name:'訓練ダミー', kana:'', squad:'', pos:'', rank:'', style:'gunner', st:[10,8,8,5,8,5,1,1], main:[], sub:[], flags:{}};
+const DUMMY_TYPES = {
+  static:{name:'固定ダミー', color:'#ff8a3d', hp:40}, mover:{name:'移動ダミー', color:'#e8b10f', hp:50}, charger:{name:'突進ダミー', color:'#a35cf5', hp:45},
+  turret:{name:'砲台ダミー', color:'#e8394a', hp:60}, shield:{name:'シールドダミー', color:'#2f8ff0', hp:60},
+};
+const DUMMY_SHOT = {id:'dummyShot', name:'訓練弾', cat:'option', kind:'bullet', path:'straight', dmg:6, speed:17, rate:1.4, cost:0, r:0.32, life:4.5};
+const PRACTICE_SPAWN = {x:-34, z:0, aim:0};
+let PR = null;
+// ---- trigger helpers used by the course text
+function trigFind(p, pred, prefer){ const hands = prefer === 'sub' ? ['sub','main'] : ['main','sub']; for (const hand of hands){ const i = p[hand].slots.findIndex(id => pred(TRIGGERS[id], id)); if (i >= 0) return {hand, idx:i, id:p[hand].slots[i], T:TRIGGERS[p[hand].slots[i]]}; } return null; }
+const isMelee = T => T.kind === 'melee';
+const isGun = T => T.kind === 'bullet' && !T.heavy && !T.mark;
+const isSniper = T => T.kind === 'sniper';
+const HOMING = new Set(['hound','hornet','salamander']), CURVE = new Set(['viper','tomahawk','cobra']), BLAST = new Set(['meteora','salamander','tomahawk']);
+function keyOf(f){ return f ? (f.hand === 'main' ? ['1','2','3','4'] : ['Z','X','C','V'])[f.idx] : ''; }
+function btnOf(f){ return f && f.hand === 'sub' ? '右クリック' : '左クリック'; }
+function handJa(f){ return f && f.hand === 'sub' ? 'サブ' : 'メイン'; }
+function equipNote(f){ return f ? `このステップでは ${handJa(f)} に「${f.T.name}」を自動でセットしました（自分で選ぶときは ${keyOf(f)} キー）。` : ''; }
+function chargeOf(p){ for (const hand of ['main','sub']) for (let i=0;i<p[hand].slots.length;i++){ const ca = chargeAttackFor(p, p[hand].slots[i]); if (ca) return {hand, idx:i, id:p[hand].slots[i], T:TRIGGERS[p[hand].slots[i]], ca}; } return null; }
+// ---- shared steps
+const STEP_MOVE = (pts) => ({key:'move', title:'移動とカメラ', need:pts.length, unit:'か所',
+  lines:() => ['WASD で移動します（ゲームパッドは左スティック）。', '相手がいないときは、マウス／右スティックでカメラを回せます。', '光る円の中へ順番に入りましょう。'],
+  setup:api => api.markers(pts), on:ev => ev === 'marker' ? 1 : 0});
+const STEP_JUMP = {key:'jump', title:'ジャンプ', need:2, unit:'回', lines:() => ['Space（ゲームパッドは X ボタン）でジャンプします。', '空中でも攻撃やトリガーの切り替えができます。2 回跳びましょう。'], setup:() => {}, on:ev => ev === 'jump' ? 1 : 0};
+const COURSES = {
+  attacker:{name:'アタッカー基礎訓練', short:'アタッカー', role:p => !!trigFind(p, isMelee), pick:'kuga',
+    about:'近づいて斬る隊員向け。斬撃・二刀流・跳躍での接近・旋空・シールド・動く相手との戦い方を順に覚えます。',
+    steps:[
+      STEP_MOVE([[-26, 7], [-18, -7], [-10, 3]]), STEP_JUMP,
+      {key:'slash', title:'斬撃の基本', need:3, unit:'体', lines:p => { const f = trigFind(p, isMelee); return [`近づいて ${btnOf(f)}（パッドは ${f && f.hand === 'sub' ? 'LT/B' : 'RT/A'}）で斬ります。`, '相手には自動でロックオンし、体も自動で向きます。', 'オレンジのダミーを 3 体倒しましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, isMelee)); api.dummy({type:'static', x:-25, z:-4}); api.dummy({type:'static', x:-23, z:0}); api.dummy({type:'static', x:-25, z:4}); }, on:(ev, d) => ev === 'kill' ? 1 : 0},
+      {key:'dual', title:'サブ側でも斬る（二刀流）', need:4, unit:'回', req:p => !!p.sub.slots.find(id => isMelee(TRIGGERS[id])),
+        lines:() => ['右クリックでサブ側のトリガーを使います。', 'メインとサブの両方にブレードがあれば、交互に振って手数を増やせます。', '右クリックの斬撃を 4 回当てましょう。'],
+        setup:api => { const f = api.p.sub.slots.findIndex(id => isMelee(TRIGGERS[id])); api.equip({hand:'sub', idx:f, id:api.p.sub.slots[f], T:TRIGGERS[api.p.sub.slots[f]]}); api.dummy({type:'static', x:-28, z:-2, hp:400}); api.dummy({type:'static', x:-28, z:2, hp:400}); },
+        on:(ev, d) => ev === 'hit' && d.kind === 'melee' && d.hand === 'sub' ? 1 : 0},
+      {key:'switch', title:'トリガーを自分で切り替える', unit:'回', req:p => p.main.slots.length > 1 || p.sub.slots.length > 1,
+        needFn:p => (p.main.slots.length > 1 ? 1 : 0) + (p.sub.slots.length > 1 ? 1 : 0),
+        lines:p => ['各手にトリガーを最大 4 つセットできます。普段は距離に応じて自動で切り替わります。', `自分で選ぶときは、メインを 1〜4 キー、サブを Z・X・C・V キーで直接選びます（Q／E で順送り）。`, (p.main.slots.length > 1 && p.sub.slots.length > 1) ? 'メインとサブを 1 回ずつ切り替えましょう。' : `${p.main.slots.length > 1 ? 'メイン' : 'サブ'}を 1 回切り替えましょう。`],
+        setup:api => { api.state.hands = {}; }, on:(ev, d, st) => { if (ev !== 'switch' || st.hands[d.hand]) return 0; st.hands[d.hand] = true; return 1; }},
+      {key:'leap', title:'跳んで間合いを詰める', need:2, unit:'回', req:p => !!trigFind(p, T => T.kind === 'dash' || T.kind === 'blink' || T.kind === 'thruster'),
+        lines:p => { const f = trigFind(p, T => T.kind === 'dash' || T.kind === 'blink' || T.kind === 'thruster', 'sub'); return [equipNote(f), `${btnOf(f)} で「${f.T.name}」を使い、遠くのダミーへ一気に近づきます（入力した方向、無入力なら相手へ）。`, '跳んでから 2 秒以内に斬撃を 2 回当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => T.kind === 'dash' || T.kind === 'blink' || T.kind === 'thruster', 'sub')); const m = trigFind(api.p, isMelee); if (m && m.hand !== api.equipped[0].hand) api.equip(m); api.state.dashT = -9;
+          api.dummy({type:'static', x:-12, z:-4, hp:300}); api.dummy({type:'static', x:-12, z:4, hp:300}); },
+        on:(ev, d, st) => { if (ev === 'dash') st.dashT = G.t; return ev === 'hit' && d.kind === 'melee' && G.t - st.dashT < 2 ? (st.dashT = -9, 1) : 0; }},
+      {key:'charge', title:'長押しで伸ばす斬撃', need:2, unit:'回', req:p => !!chargeOf(p),
+        lines:p => { const c = chargeOf(p); return [equipNote(c), `${btnOf(c)} を長押しして構え、離すと「${c.ca.name}」が出ます（構え完了の表示が出てから離す）。`, '普通の斬撃が届かない距離のダミーに 2 回当てましょう。壁越しにも届きます。']; },
+        setup:api => { api.equip(chargeOf(api.p)); api.props([[-24, -5, 1.2, 10, 2.2]]); api.dummy({type:'static', x:-20, z:-3, hp:300}); api.dummy({type:'static', x:-20, z:3, hp:300}); },
+        on:(ev, d) => ev === 'hit' && (d.trig === 'senku' || d.trig === 'mantis') ? 1 : 0},
+      {key:'guard', title:'シールドで受ける', need:3, unit:'回', req:p => !!trigFind(p, T => T.kind === 'shield' || T.shieldMode),
+        lines:p => { const f = trigFind(p, T => T.kind === 'shield', 'sub') || trigFind(p, T => T.shieldMode); return [equipNote(f), `赤い砲台ダミーが弾を撃ってきます。${btnOf(f)} を長押しすると${f.T.shieldMode ? 'レイガストが盾の形になります' : 'シールドが張れます'}。`, '弾を 3 回防ぎましょう（防ぐと体力が減りません）。']; },
+        setup:api => { api.equip(trigFind(api.p, T => T.kind === 'shield', 'sub') || trigFind(api.p, T => T.shieldMode)); api.dummy({type:'turret', x:-18, z:0, hp:600, rate:1.3}); },
+        on:ev => ev === 'block' ? 1 : 0},
+      {key:'movers', title:'動く相手を斬る', need:3, unit:'体', lines:() => ['黄色いダミーは左右に動きます。ロックオンは付いてくるので、近づいて斬りましょう。', '跳躍トリガーがあれば先回りもできます。3 体倒しましょう。'],
+        setup:api => { api.dummy({type:'mover', x:-20, z:-7, amp:4, speed:1.1}); api.dummy({type:'mover', x:-14, z:0, amp:5, speed:1.4}); api.dummy({type:'mover', x:-20, z:7, amp:4, speed:1.2}); }, on:ev => ev === 'kill' ? 1 : 0},
+      {key:'final', title:'総仕上げ', need:4, unit:'体', lines:() => ['紫の突進ダミーが近づいて殴ってきます。奥の砲台ダミーも撃ってきます。', '体力が尽きるとやり直しです。4 体すべて倒しましょう。'],
+        setup:api => { api.dummy({type:'charger', x:2, z:-8, speed:3.4}); api.dummy({type:'charger', x:6, z:0, speed:3.0}); api.dummy({type:'charger', x:2, z:8, speed:3.6}); api.dummy({type:'turret', x:10, z:0, hp:60, rate:1.8}); }, on:ev => ev === 'kill' ? 1 : 0},
+    ]},
+  shooter:{name:'シューター・ガンナー基礎訓練', short:'シューター／ガンナー', role:p => !!trigFind(p, T => isGun(T) && T.kind !== 'sniper'), pick:'izumi',
+    about:'弾で戦う隊員向け。射撃・ターゲット切替・誘導弾・変化弾・炸裂弾・シールド・間合いの取り方を順に覚えます。',
+    steps:[
+      STEP_MOVE([[-26, 7], [-18, -7], [-10, 3]]), STEP_JUMP,
+      {key:'shoot', title:'射撃の基本', need:12, unit:'発', lines:p => { const f = trigFind(p, T => isGun(T) && !HOMING.has(T.id) && !CURVE.has(T.id) && !BLAST.has(T.id)) || trigFind(p, isGun); return p.char.style === 'shooter' && !f.T.noSplit ?
+          [equipNote(f), `${btnOf(f)} を長押しするとトリオンキューブを分割し、離すと発射します。長く押すほど弾数が増えます（最大 0.5 秒）。`, 'ダミーに弾を 12 発当てましょう。'] : [equipNote(f), `${btnOf(f)} を押し続けると連射します。`, 'ダミーに弾を 12 発当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => isGun(T) && !HOMING.has(T.id) && !CURVE.has(T.id) && !BLAST.has(T.id)) || trigFind(api.p, isGun)); for (const z of [-5, 0, 5]) api.dummy({type:'static', x:-15 - Math.abs(z)*0.4, z, hp:300, respawn:1}); },
+        on:(ev, d) => ev === 'hit' && d.att && d.att.id === 0 && (d.kind === 'bullet' || d.kind === 'explosion') ? 1 : 0},
+      {key:'retarget', title:'狙う相手を切り替える', need:3, unit:'体', lines:() => ['Tab キー（ゲームパッドは Y ボタン）でロックオンする相手を切り替えます。', '金色の輪が付いたダミーだけを倒しましょう（3 回）。他のダミーを倒しても数えません。'],
+        setup:api => { for (const [x, z] of [[-18, -11], [-12, -4], [-12, 4], [-18, 11]]) api.dummy({type:'static', x, z, hp:30, respawn:1.2}); api.newGoal(); },
+        on:(ev, d, st, api) => { if (ev !== 'kill' || !d.t.goal) return 0; d.t.goal = false; api.newGoal(d.t); return 1; }},
+      {key:'homing', title:'誘導弾で追いかける', need:8, unit:'発', req:p => !!trigFind(p, T => HOMING.has(T.id)),
+        lines:p => { const f = trigFind(p, T => HOMING.has(T.id)); return [equipNote(f), `「${f.T.name}」は相手を追いかけて曲がる弾です。真っ直ぐな弾では当てにくい、素早く回るダミーを狙います。`, '8 発当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => HOMING.has(T.id))); api.dummy({type:'mover', x:-14, z:0, circle:5, speed:1.7, hp:500}); api.dummy({type:'mover', x:-8, z:0, circle:4, speed:-2.0, hp:500}); },
+        on:(ev, d) => ev === 'hit' && HOMING.has(d.trig) ? 1 : 0},
+      {key:'curve', title:'変化弾で回り込む', need:4, unit:'発', req:p => !!trigFind(p, T => CURVE.has(T.id)),
+        lines:p => { const f = trigFind(p, T => CURVE.has(T.id)); return [equipNote(f), `正面の壁の裏にダミーが隠れています。「${f.T.name}」は弧を描いて飛ぶので、壁の横から回り込めます。`, '壁越しに 4 発当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => CURVE.has(T.id))); api.props([[-23, -3.5, 1.5, 7, 4]]); api.dummy({type:'static', x:-16, z:0, hp:600}); },
+        on:(ev, d) => ev === 'hit' && CURVE.has(d.trig) ? 1 : 0},
+      {key:'blast', title:'炸裂弾でまとめて', need:6, unit:'回', req:p => !!trigFind(p, T => BLAST.has(T.id)),
+        lines:p => { const f = trigFind(p, T => BLAST.has(T.id)); return [equipNote(f), `「${f.T.name}」は着弾点で爆発し、周りの相手にもダメージを与えます。`, '固まっているダミーに爆発を 6 回当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => BLAST.has(T.id))); for (const [x, z] of [[-14, 0], [-12.5, -1.6], [-12.5, 1.6], [-15.5, -1.6], [-15.5, 1.6]]) api.dummy({type:'static', x, z, hp:600}); },
+        on:(ev, d) => ev === 'hit' && d.kind === 'explosion' ? 1 : 0},
+      {key:'trade', title:'防いでから撃ち返す', need:4, unit:'', req:p => !!trigFind(p, T => T.kind === 'shield'),
+        lines:p => { const f = trigFind(p, T => T.kind === 'shield', 'sub'); return [equipNote(f), `砲台ダミーの弾を ${btnOf(f)} 長押しのシールドで 3 回防ぎ、そのあと撃ち返して倒しましょう。`, '片手でシールド、もう片手で射撃を同時に使えます。']; },
+        setup:api => { api.equip(trigFind(api.p, T => T.kind === 'shield', 'sub')); const g = trigFind(api.p, isGun, 'main'); if (g && g.hand !== api.equipped[0].hand) api.equip(g); api.state.blocks = 0; api.dummy({type:'turret', x:-14, z:0, hp:60, rate:1.2}); },
+        on:(ev, d, st) => { if (ev === 'block' && st.blocks < 3){ st.blocks++; return 1; } return ev === 'kill' ? 1 : 0; }},
+      {key:'range', title:'間合いを保つ', need:3, unit:'体', lines:() => ['紫の突進ダミーが近づいてきます。届く前に撃ち落としましょう。', '下がりながら撃つ（S キー）と距離を保てます。3 体倒しましょう。'],
+        setup:api => { api.dummy({type:'charger', x:4, z:0, speed:3.0, hp:45}); api.later(3, () => api.dummy({type:'charger', x:6, z:-9, speed:3.2, hp:45})); api.later(6, () => api.dummy({type:'charger', x:6, z:9, speed:3.4, hp:45})); },
+        on:ev => ev === 'kill' ? 1 : 0},
+    ]},
+  sniper:{name:'スナイパー基礎訓練', short:'スナイパー', role:p => !!trigFind(p, isSniper), pick:'amatori',
+    about:'遠くから撃ち抜く隊員向け。バッグワーム・照準の合わせ方・高所の的・狙撃銃の使い分け・撃ち返してくる相手への対処を順に覚えます。',
+    steps:[
+      STEP_MOVE([[-28, 8], [-22, -8], [-16, 2]]),
+      {key:'bag', title:'バッグワームで隠れる', need:2, unit:'回', req:p => !!trigFind(p, T => T.id === 'bagworm'),
+        lines:p => { const f = trigFind(p, T => T.id === 'bagworm', 'sub'); return [`バッグワームはレーダーから姿を消すマントです。このゲームでは、視線が通っていない相手からロックオンされなくなります。`, `${keyOf(f)} キーで「バッグワーム」を選び、${btnOf(f)} で着る／脱ぐを切り替えます。`, '1 回着て、1 回脱ぎましょう。']; },
+        setup:api => { const f = trigFind(api.p, T => T.id === 'bagworm', 'sub'); api.p.manualUntil[f.hand] = 1e9; }, on:(ev, d) => ev === 'toggle' && d.trig === 'bagworm' ? 1 : 0},
+      {key:'aim', title:'狙撃の基本', need:3, unit:'体', lines:p => { const f = trigFind(p, T => T.id === 'egret') || trigFind(p, isSniper); return [equipNote(f), `${btnOf(f)} を長押しすると照準を合わせ始め、体の周りの円が一周すると「照準完了」。離すと撃ちます。`, '移動中は照準が半分の速さになります。止まって構えましょう。3 体倒します。']; },
+        setup:api => { api.equip(trigFind(api.p, T => T.id === 'egret') || trigFind(api.p, isSniper)); api.dummy({type:'static', x:0, z:-6}); api.dummy({type:'static', x:6, z:0}); api.dummy({type:'static', x:0, z:7}); }, on:ev => ev === 'kill' ? 1 : 0},
+      {key:'high', title:'高い所の的', need:2, unit:'体', lines:() => ['柱の上のダミーを狙います。遠いほど弾が届くまで時間がかかります。', 'ロックオンは高さも合わせてくれます。2 体倒しましょう。'],
+        setup:api => { api.equip(trigFind(api.p, T => T.id === 'egret') || trigFind(api.p, isSniper)); api.props([[10, -9, 3, 3, 5], [18, 6, 3, 3, 8]]); api.dummy({type:'static', x:11.5, z:-7.5, y:5}); api.dummy({type:'static', x:19.5, z:7.5, y:8}); }, on:ev => ev === 'kill' ? 1 : 0},
+      {key:'fast', title:'ライトニングで速い的を', need:3, unit:'発', req:p => !!trigFind(p, T => T.id === 'lightning'),
+        lines:p => { const f = trigFind(p, T => T.id === 'lightning'); return [equipNote(f), '「ライトニング」は弾速が最も速く、照準も早く合う狙撃銃です。そのぶん威力は低めです。', '左右に動くダミーに 3 回当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => T.id === 'lightning')); api.dummy({type:'mover', x:0, z:0, amp:7, speed:1.6, hp:600}); }, on:(ev, d) => ev === 'hit' && d.trig === 'lightning' ? 1 : 0},
+      {key:'pierce', title:'アイビスでシールドごと', need:2, unit:'回', req:p => !!trigFind(p, T => T.id === 'ibis'),
+        lines:p => { const f = trigFind(p, T => T.id === 'ibis'); return [equipNote(f), '青いダミーは常にシールドを張っています。「アイビス」は威力が高く、シールドの上から撃ち抜けます（照準は遅め）。', 'シールドの上から 2 回当てましょう。']; },
+        setup:api => { api.equip(trigFind(api.p, T => T.id === 'ibis')); api.dummy({type:'shield', x:4, z:0, hp:600, shieldHp:140}); }, on:(ev, d) => (ev === 'hit' || ev === 'shieldHit') && d.trig === 'ibis' ? 1 : 0},
+      {key:'counter', title:'撃ち返してくる相手', need:3, unit:'体', lines:() => ['赤い砲台ダミーが撃ち返してきます。手前の柱の陰で照準を合わせ、撃つ瞬間だけ出ましょう。', 'シールドでも防げます。3 体すべて倒しましょう。'],
+        setup:api => { api.equip(trigFind(api.p, T => T.id === 'egret') || trigFind(api.p, isSniper)); api.props([[-29, -6, 2, 3, 3], [-29, 3, 2, 3, 3]]); api.dummy({type:'turret', x:8, z:0, hp:60, rate:1.6, range:70}); api.dummy({type:'static', x:4, z:-9}); api.dummy({type:'static', x:10, z:9}); },
+        on:ev => ev === 'kill' ? 1 : 0},
+    ]},
+  free:{name:'自由練習', short:'自由練習', role:() => true, pick:'tachikawa', about:'すべての種類のダミーを置いた練習場です。倒したダミーは数秒で復活します。課題はありません。',
+    steps:[{key:'free', title:'自由練習', need:Infinity, unit:'', lines:() => ['好きなトリガーで自由に攻撃できます。倒したダミーは数秒で復活します。', 'Tab で狙う相手を切り替え。Esc でメニュー（コース選択に戻る）。'],
+      setup:api => { for (const z of [-6, 0, 6]) api.dummy({type:'static', x:-18, z, respawn:2}); api.dummy({type:'mover', x:-6, z:-12, amp:4, speed:1.2, respawn:2}); api.dummy({type:'mover', x:-6, z:12, amp:4, speed:1.4, respawn:2});
+        api.dummy({type:'shield', x:4, z:0, respawn:2}); api.props([[18, -12, 3, 3, 6]]); api.dummy({type:'static', x:19.5, z:-10.5, y:6, respawn:2}); api.dummy({type:'turret', x:20, z:10, rate:2.2, respawn:4}); },
+      on:() => 0}]},
+};
+const COURSE_KEYS = ['attacker', 'shooter', 'sniper', 'free'];
+function courseSteps(key, p){ return COURSES[key].steps.filter(st => !st.req || st.req(p)); }
+function courseFits(key, c){ const fake = {main:{slots:c.main.filter(x => x && TRIGGERS[x])}, sub:{slots:c.sub.filter(x => x && TRIGGERS[x])}, char:c}; return COURSES[key].role(fake); }
+// ---- dummies
+function makeDummy(def){
+  const ty = DUMMY_TYPES[def.type] || DUMMY_TYPES.static; const d = makeEntity(DUMMY_CHAR, null, 1, 0);
+  Object.assign(d, {isDummy:true, dtype:def.type || 'static', def, bx:def.x, bz:def.z, x:def.x, z:def.z, y:def.y || 0, baseY:def.y || 0, px:def.x, pz:def.z, color:ty.color, colorN:parseInt(ty.color.slice(1), 16), r:0.5, h:1.9,
+    respawn:def.respawn || 0, goal:false, ph:rnd(0, TAU), wob:0, spawnT:0, fireT:rnd(0.6, 1.4), atkT:0, removed:false});
+  d.body = d.bodyMax = def.hp || ty.hp; d.trion = d.trionMax = 1e6; d.char = Object.assign({}, DUMMY_CHAR, {name:ty.name});
+  if (d.dtype === 'shield'){ d.shield.max = d.shield.hp = def.shieldHp || 160; d.shieldHalf = 1.1; }
+  return d;
+}
+function updateDummy(d, dt){
+  if (d.bailed){ d.bailT += dt; if (d.respawn && d.bailT > d.respawn) respawnDummy(d); return; }
+  for (const k in d.cd) if (d.cd[k] > 0) d.cd[k] -= dt;
+  d.stun = Math.max(0, d.stun - dt); d.heavy = Math.max(0, d.heavy - dt); d.marked = Math.max(0, d.marked - dt); d.wireCd = Math.max(0, d.wireCd - dt); d.leak = Math.max(0, d.leak - dt);
+  d.anim.hitT = Math.max(0, d.anim.hitT - dt); d.wob = Math.max(0, d.wob - dt*2.5); d.spawnT = Math.min(1, d.spawnT + dt*2.5); if (d.shield.broken > 0) d.shield.broken -= dt;
+  const pl = B.players[0]; d.px = d.x; d.pz = d.z; const slow = d.stun > 0 ? 0 : d.heavy > 0 ? 0.3 : 1; d.ph += dt*slow;
+  const def = d.def; const toP = Math.atan2(pl.z - d.z, pl.x - d.x); d.aim = toP;
+  if (d.dtype === 'mover'){ if (def.circle){ const a = d.ph*(def.speed || 1.5); d.x = d.bx + Math.cos(a)*def.circle; d.z = d.bz + Math.sin(a)*def.circle; } else d.z = d.bz + Math.sin(d.ph*(def.speed || 1.2))*(def.amp || 4); }
+  else if (d.dtype === 'charger' && !pl.bailed){ const dd = dist2(d.x, d.z, pl.x, pl.z); if (dd > 1.6){ moveEntity(d, Math.cos(toP)*(def.speed || 3)*dt*slow, Math.sin(toP)*(def.speed || 3)*dt*slow); }
+    d.atkT -= dt; if (dd < 2.1 && d.atkT <= 0 && slow > 0){ d.atkT = 1.2; addFx({type:'slash', p:d, ang:toP, range:2.2, half:0.9, t:0, dur:0.2, color:d.colorN, w:0.2, y:1.2}); sfx('slash'); applyHit(pl, 7, d.x, d.y + 1.2, d.z, 'melee', d, {shieldMul:1.5, knock:1.2, trig:'dummyPunch'}); } }
+  else if (d.dtype === 'turret' && !pl.bailed){ d.fireT -= dt; if (d.fireT <= 0){ d.fireT = def.rate || 1.4; if (dist2(d.x, d.z, pl.x, pl.z) < (def.range || 45) && hasLOS(d, pl)){ B.bullets.push(makeBullet(d, DUMMY_SHOT, pl.x, pl.y + 1.1, pl.z, 1, 0)); sfx('shot'); addFx({type:'muzzle', x:d.x + Math.cos(toP)*0.8, y:d.y + 1.5, z:d.z + Math.sin(toP)*0.8, t:0, dur:0.1, color:d.colorN}); } } }
+  else if (d.dtype === 'shield'){ if (d.shield.broken <= 0){ d.shieldActive = true; d.shieldAng = toP; d.shieldMode = 'shield'; d.shield.idle = 0; } else d.shieldActive = false; if (!d.shieldActive){ d.shield.idle += dt; if (d.shield.idle > 1.5) d.shield.hp = d.shield.max; } }
+  d.y = d.baseY; d.vx = (d.x - d.px)/Math.max(dt, 1e-3); d.vz = (d.z - d.pz)/Math.max(dt, 1e-3);
+}
+function respawnDummy(d){ d.bailed = false; d.bailT = 0; d.body = d.bodyMax; d.x = d.bx; d.z = d.bz; d.ph = rnd(0, TAU); d.spawnT = 0; d.stun = d.heavy = 0; d.shield.hp = d.shield.max; d.shield.broken = 0; if (d.mesh) d.mesh.visible = true; }
+function practiceDown(t, reason){
+  addFx({type:'bail', x:t.x, y:t.y, z:t.z, t:0, dur:1.0, color:t.colorN, p:t}); sfx('bail');
+  for (let i=0;i<18;i++) addSpark(t.x + rnd(-0.4,0.4), t.y + rnd(0.2,1.8), t.z + rnd(-0.4,0.4), rnd(-3,3), rnd(2,8), rnd(-3,3), t.color, rnd(0.6,1.1));
+  if (t.isDummy){ pop(t.x, t.y + 2.4, t.z, '撃破', '#ffffff', 22); PR.stats.kills++; practiceEvent('kill', {t}); if (t === B.players[0].target) B.players[0].target = null; return; }
+  banner('緊急脱出', 'このステップをやり直します', 1.6); PR.restartT = 1.7;
+}
+// ---- course flow
+function startPractice(courseKey){
+  if (B) destroyBattleScene();
+  const map = {name:'訓練室', white:true, spawns:[[PRACTICE_SPAWN.x, PRACTICE_SPAWN.z], [30, 0]], rects:[]}; map.rectsObj = [];
+  const pl = makePlayer(0); if (autopilot) aiInit(pl, DIFFS[1]);
+  B = {mode:'practice', map, players:[pl], bullets:[], fx:[], pops:[], walls:[], wires:[], markers:[], score:[0,0], round:1, time:0, phase:'countdown', phaseT:0.6, banner:null, shake:0, winner:-1};
+  B.anchor = makeDummy({type:'static', x:PRACTICE_SPAWN.x + 30, z:0}); B.anchor.bailed = true; B.anchor.char = Object.assign({}, DUMMY_CHAR, {name:'—'});
+  PR = {course:courseKey, steps:courseSteps(courseKey, pl), idx:0, count:0, need:1, doneT:0, restartT:0, finished:false, state:{}, timers:[], stats:{kills:0, dmg:0, t0:G.t}, done:[]};
+  setEnv('white'); if (threeOK) buildArena(map); pl.mesh = threeOK ? makeCharacterMesh(pl) : null; if (pl.mesh) refreshWeapons(pl);
+  G.screen = 'battle'; G.pause = false; setupStep(0, true);
+}
+function clearPracticeObjects(){
+  for (const d of B.players.slice(1)){ d.removed = true; if (d.mesh && threeOK) scene.remove(d.mesh); d.mesh = null; }
+  B.players.length = 1; B.players[0].target = null;
+  if (threeOK){ for (const b of B.bullets) if (b.mesh) scene.remove(b.mesh); for (const w of B.walls) if (w.mesh) scene.remove(w.mesh); for (const w of B.wires) if (w.mesh) scene.remove(w.mesh); for (const m of B.markers) if (m.mesh) scene.remove(m.mesh); }
+  B.bullets.length = 0; B.walls.length = 0; B.wires.length = 0; B.markers.length = 0; PR.timers.length = 0;
+}
+function setupStep(i, first){
+  clearPracticeObjects(); const pl = B.players[0];
+  PR.idx = i; PR.count = 0; PR.doneT = 0; PR.restartT = 0; PR.state = {}; const st = PR.steps[i]; if (!st){ PR.finished = true; return; }
+  PR.need = st.needFn ? st.needFn(pl) : st.need;
+  // reset the player
+  Object.assign(pl, {x:PRACTICE_SPAWN.x, z:PRACTICE_SPAWN.z, y:0, vy:0, vx:0, vz:0, px:PRACTICE_SPAWN.x, pz:PRACTICE_SPAWN.z, aim:PRACTICE_SPAWN.aim, grounded:true, body:pl.bodyMax, trion:pl.trionMax, cd:{}, stun:0, heavy:0, leak:0, marked:0, bagworm:false, chameleon:false, bailed:false, bailT:0, charging:false, chargingCube:false});
+  pl.shield.hp = pl.shield.max; pl.shield.broken = 0; pl.dash.t = 0; pl.main.hold = pl.sub.hold = pl.main.charge = pl.sub.charge = 0; pl.manualUntil = {main:0, sub:0}; if (pl.mesh) pl.mesh.visible = true;
+  G.camA = PRACTICE_SPAWN.aim;
+  B.map.rects = []; const api = {p:pl, state:PR.state, equipped:[],
+    dummy:def => { const d = makeDummy(def); d.id = B.players.length; B.players.push(d); if (threeOK) d.mesh = makeDummyMesh(d); return d; },
+    markers:pts => { PR.state.markerQueue = pts.slice(); spawnNextMarker(); },
+    props:rects => { B.map.rects = B.map.rects.concat(rects); },
+    equip:f => { if (!f) return; setHand(pl, f.hand, f.idx); pl.manualUntil[f.hand] = 1e9; api.equipped.push(f); if (pl.mesh) refreshWeapons(pl); },
+    later:(sec, fn) => { PR.timers.push({t:sec, fn}); },
+    newGoal:(except) => { const c = B.players.slice(1).filter(d => d !== except && !d.bailed); const g = c.length ? c[Math.floor(Math.random()*c.length)] : except; if (g) g.goal = true; }};
+  PR.api = api; st.setup(api); B.map.rectsObj = B.map.rects.map(r => ({x:r[0], z:r[1], w:r[2], d:r[3], h:r[4]})); if (threeOK) buildArena(B.map);
+  if (!first) banner(st.title, `ステップ ${i + 1} / ${PR.steps.length}`, 1.6);
+}
+function spawnNextMarker(){ const q = PR.state.markerQueue; if (!q || !q.length) return; const [x, z] = q.shift(); const m = {x, z, r:1.6, mesh:threeOK ? makeMarkerMesh(x, z) : null}; B.markers.push(m); }
+function practiceEvent(type, data){
+  if (!PR || PR.finished || PR.doneT > 0 || PR.restartT > 0 || !B || B.phase !== 'fight') return; const st = PR.steps[PR.idx]; if (!st) return;
+  if (type === 'hit' && data.att && data.att.id === 0) PR.stats.dmg += data.dmg || 0;
+  const inc = st.on(type, data || {}, PR.state, PR.api) || 0; if (!inc) return;
+  PR.count = Math.min(PR.need, PR.count + inc); sfx('ui');
+  if (PR.count >= PR.need){ PR.doneT = 1.8; PR.done[PR.idx] = true; sfx('ready'); const nx = PR.steps[PR.idx + 1]; banner('クリア！', nx ? '次：' + nx.title : 'コース修了', 1.7); }
+}
+function cycleTarget(p, dir){
+  const list = foesOf(p).filter(d => !d.bailed); if (!list.length){ p.target = null; return; }
+  const ang = d => angDiff(G.camA, Math.atan2(d.z - p.z, d.x - p.x)); list.sort((a, b) => ang(a) - ang(b));
+  const i = list.indexOf(p.target); p.target = list[((i < 0 ? 0 : i + (dir || 1)) + list.length) % list.length]; sfx('ui');
+}
+function autoTarget(p){
+  if (p.target && !p.target.bailed && !p.target.removed) return;
+  let best = null, bs = Infinity; for (const d of foesOf(p)){ if (d.bailed) continue; const dd = dist2(p.x, p.z, d.x, d.z); const a = Math.abs(angDiff(G.camA, Math.atan2(d.z - p.z, d.x - p.x))); const sc = dd + a*18; if (sc < bs){ bs = sc; best = d; } }
+  p.target = best;
+}
+function updatePractice(dt){
+  const pl = B.players[0]; pl.input = (autopilot && pl.ai) ? aiInput(pl, dt) : IN;
+  if (B.phase === 'countdown'){ B.loadT = (B.loadT || 0) + dt; const loading = threeOK && !modelFailed && B.loadT < 20 && !(pl.mesh && pl.mesh.userData.av); B.loading = loading;
+    if (!loading){ B.phaseT -= dt; if (B.phaseT <= 0){ B.phase = 'fight'; const st = PR.steps[0]; banner(COURSES[PR.course].name, st ? st.title : '', 1.8); sfx('start'); } }
+    updateField(dt); return; }
+  if (IN.lockP && !autopilot) cycleTarget(pl, 1);
+  autoTarget(pl);
+  if (!pl.bailed) updatePlayer(pl, dt); else pl.bailT += dt;
+  for (const d of B.players.slice(1)) updateDummy(d, dt);
+  updateBullets(dt); updateField(dt); B.time += dt;
+  for (let i=PR.timers.length-1;i>=0;i--){ const tm = PR.timers[i]; tm.t -= dt; if (tm.t <= 0){ PR.timers.splice(i, 1); tm.fn(); } }
+  for (let i=B.markers.length-1;i>=0;i--){ const m = B.markers[i]; if (dist2(pl.x, pl.z, m.x, m.z) < m.r){ if (m.mesh) scene.remove(m.mesh); B.markers.splice(i, 1); hitFx(m.x, 1, m.z, '#20c9b0', 14); practiceEvent('marker', {}); spawnNextMarker(); } }
+  if (PR.doneT > 0){ PR.doneT -= dt; if (PR.doneT <= 0){ if (PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); else { PR.finished = true; clearPracticeObjects(); banner('コース修了', COURSES[PR.course].name, 2.5); sfx('start'); } } }
+  if (PR.restartT > 0){ PR.restartT -= dt; if (PR.restartT <= 0) setupStep(PR.idx); }
+}
+// ---- training-room environment (white) vs. night city
+function whiteGroundTexture(){ const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#f5f7fa'; g.fillRect(0,0,256,256);
+  g.strokeStyle = '#e1e6ee'; g.lineWidth = 2; for (let k=0;k<=256;k+=32){ g.beginPath(); g.moveTo(k,0); g.lineTo(k,256); g.moveTo(0,k); g.lineTo(256,k); g.stroke(); }
+  g.strokeStyle = '#c9d1de'; g.lineWidth = 3; g.strokeRect(1.5,1.5,253,253); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 20); return t; }
+let WHITE_TEX = null;
+function setEnv(kind){
+  if (!threeOK || !ENV || ENV.kind === kind) return; ENV.kind = kind; const white = kind === 'white';
+  scene.background = new THREE.Color(white ? 0xf3f5f9 : 0x070b14); scene.fog = new THREE.Fog(white ? 0xf3f5f9 : 0x070b14, white ? 80 : 70, white ? 190 : 150);
+  ENV.hemi.color.set(white ? 0xffffff : 0x5a78c0); ENV.hemi.groundColor.set(white ? 0xc9d0dc : 0x0b1020); ENV.hemi.intensity = white ? 0.95 : 0.75;
+  sunLight.color.set(white ? 0xffffff : 0xaac4ff); sunLight.intensity = white ? 0.6 : 0.9;
+  if (white && !WHITE_TEX) WHITE_TEX = whiteGroundTexture(); ENV.ground.material.map = white ? WHITE_TEX : ENV.gtexNight; ENV.ground.material.color.set(white ? 0xffffff : 0x8a93a8); ENV.ground.material.needsUpdate = true;
+  ENV.far.visible = !white; for (const b of ENV.bounds) b.material.opacity = white ? 0.05 : 0.07; ENV.edge.material.color.set(white ? 0x8fb4d8 : 0x4fd8ff);
+}
+// ---- dummy & marker meshes (original training-dummy design)
+function makeDummyMesh(d){
+  const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
+  const mats = []; const mat = (c, em) => { const m = new THREE.MeshToonMaterial({color:c, gradientMap:gradientTex(), emissive:new THREE.Color(c).multiplyScalar(em === undefined ? 0.22 : em), transparent:true}); mats.push(m); return m; };
+  const white = mat(0x7f8a9e, 0.18), dark = mat(0x2c3241, 0.08), acc = mat(d.colorN, 0.35); const olm = new THREE.MeshBasicMaterial({color:0x151a24, side:THREE.BackSide, transparent:true}); mats.push(olm);
+  const add = (geo, m, x, y, z, par) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; (par || body).add(o); if (m === white){ const ol = new THREE.Mesh(geo, olm); ol.scale.setScalar(1.07); o.add(ol); } return o; };
+  add(new THREE.CylinderGeometry(0.42, 0.5, 0.14, 20), dark, 0, 0.07, 0, g);
+  add(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 8), dark, 0, 0.42, 0);
+  const hip = add(new THREE.SphereGeometry(0.27, 16, 10), white, 0, 0.78, 0); hip.scale.set(1, 0.6, 0.8);
+  add(new THREE.CylinderGeometry(0.3, 0.24, 0.72, 16), white, 0, 1.16, 0);
+  const ring = add(new THREE.TorusGeometry(0.16, 0.03, 8, 24), acc, 0, 1.22, 0.29); const dot = add(new THREE.CircleGeometry(0.06, 16), acc, 0, 1.22, 0.3); dot.material = acc;
+  for (const sx of [-1, 1]){ add(new THREE.SphereGeometry(0.13, 12, 8), white, sx*0.37, 1.46, 0); const arm = add(new THREE.CylinderGeometry(0.07, 0.06, 0.6, 8), white, sx*0.43, 1.14, 0); arm.rotation.z = sx*0.18; }
+  add(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), dark, 0, 1.58, 0); add(new THREE.SphereGeometry(0.2, 16, 12), white, 0, 1.78, 0); add(new THREE.BoxGeometry(0.3, 0.07, 0.06), acc, 0, 1.8, 0.17);
+  if (d.dtype === 'mover') for (const y of [0.98, 1.34]){ const st = add(new THREE.TorusGeometry(0.29, 0.025, 6, 24), acc, 0, y, 0); st.rotation.x = Math.PI/2; }
+  if (d.dtype === 'charger'){ for (const sx of [-1, 1]){ const h = add(new THREE.ConeGeometry(0.05, 0.18, 8), acc, sx*0.12, 1.98, 0); h.rotation.z = -sx*0.3; add(new THREE.SphereGeometry(0.1, 10, 8), acc, sx*0.48, 0.84, 0.05); } }
+  if (d.dtype === 'turret'){ const c = add(new THREE.CylinderGeometry(0.07, 0.09, 0.6, 10), dark, 0.38, 1.55, 0.22); c.rotation.x = Math.PI/2; add(new THREE.BoxGeometry(0.2, 0.18, 0.24), acc, 0.38, 1.55, -0.02); }
+  const sh = new THREE.Group(); const shm = new THREE.Mesh(shieldGeo, new THREE.MeshBasicMaterial({color:d.colorN, transparent:true, opacity:0.3, side:THREE.DoubleSide, depthWrite:false})); sh.add(shm, new THREE.LineSegments(hexEdgeGeo, new THREE.LineBasicMaterial({color:0xffffff}))); sh.position.set(0, 1.15, 0.9); sh.scale.setScalar(1.25); sh.visible = false; g.add(sh);
+  const goal = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 32), new THREE.MeshBasicMaterial({color:0xf2b705, transparent:true, opacity:0.9, side:THREE.DoubleSide, depthWrite:false})); goal.rotation.x = -Math.PI/2; goal.position.y = 0.04; goal.visible = false; g.add(goal);
+  g.userData = {body, mats, sh, shm, goal}; scene.add(g); return g;
+}
+function syncDummyMesh(d, dt){
+  const g = d.mesh; if (!g) return; const u = g.userData;
+  if (d.bailed){ const k = clamp(1 - d.bailT*3, 0, 1); g.scale.setScalar(Math.max(0.001, k)); g.visible = k > 0.01; return; }
+  g.visible = true; const sc = easeOut(d.spawnT); g.scale.setScalar(Math.max(0.001, sc)); g.position.set(d.x, d.y, d.z); g.rotation.y = Math.PI/2 - d.aim;
+  if (d.anim.hitT > 0.29) d.wob = 1; u.body.rotation.x = -d.wob*Math.sin(G.t*28)*0.22;
+  const fl = d.anim.hitT > 0 ? d.anim.hitT*2.2 : 0; for (const m of u.mats){ if (!m.emissive) continue; if (!m.userData.e0) m.userData.e0 = m.emissive.clone(); m.emissive.copy(m.userData.e0).addScalar(fl); }
+  u.sh.visible = d.shieldActive && d.shield.hp > 0; u.shm.material.opacity = 0.22 + 0.3*clamp(d.shield.hp/d.shield.max, 0, 1);
+  u.goal.visible = !!d.goal; if (d.goal){ u.goal.scale.setScalar(1 + 0.12*Math.sin(G.t*6)); }
+}
+function makeMarkerMesh(x, z){
+  const g = new THREE.Group(); const c = 0x20c9b0;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.6, 40), new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:0.85, side:THREE.DoubleSide, depthWrite:false})); ring.rotation.x = -Math.PI/2; ring.position.y = 0.05; g.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 7, 32, 1, true), new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:0.14, side:THREE.DoubleSide, depthWrite:false})); beam.position.y = 3.5; g.add(beam);
+  g.position.set(x, 0, z); g.userData = {ring, beam}; scene.add(g); return g;
 }
 
 // =====================================================================
@@ -735,14 +1021,14 @@ const ctx = uiCanvas.getContext('2d');
 const W = 1280, H = 720; // logical UI size
 let renderer = null, scene = null, camera = null, threeOK = false, arenaGroup = null, sunLight = null;
 const sparkPool = [];
-let sparkGeo = null, shieldGeo = null, hexEdgeGeo = null;
+let sparkGeo = null, shieldGeo = null, hexEdgeGeo = null, ENV = null;
 function initThree(){
   if (typeof THREE === 'undefined') return false;
   try { renderer = new THREE.WebGLRenderer({canvas:glCanvas, antialias:true, powerPreference:'high-performance'}); } catch(e) { return false; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputEncoding = THREE.sRGBEncoding;
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x070b14); scene.fog = new THREE.Fog(0x070b14, 70, 150);
   camera = new THREE.PerspectiveCamera(62, 16/9, 0.1, 400);
-  scene.add(new THREE.HemisphereLight(0x5a78c0, 0x0b1020, 0.75));
+  const hemi = new THREE.HemisphereLight(0x5a78c0, 0x0b1020, 0.75); scene.add(hemi);
   sunLight = new THREE.DirectionalLight(0xaac4ff, 0.9); sunLight.position.set(30, 60, -20); sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048); const sc = sunLight.shadow.camera; sc.left = -60; sc.right = 60; sc.top = 40; sc.bottom = -40; sc.near = 1; sc.far = 160; sunLight.shadow.bias = -0.0008;
   scene.add(sunLight); scene.add(sunLight.target);
@@ -761,6 +1047,7 @@ function initThree(){
   const far = new THREE.Group(); const fm = new THREE.MeshStandardMaterial({color:0x0c1324, roughness:1});
   for (let i=0;i<70;i++){ const a = (i/70)*TAU; const rr = 95 + (i*37)%40; const h = 8 + (i*53)%30; const m = new THREE.Mesh(new THREE.BoxGeometry(6 + (i*13)%10, h, 6 + (i*7)%10), fm); m.position.set(Math.cos(a)*rr, h/2, Math.sin(a)*rr*0.7); far.add(m); }
   scene.add(far);
+  ENV = {hemi, ground, gtexNight:gtex, far, bounds:[bw, bw2, bd, bd2], edge, kind:'night'};
   sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14); shieldGeo = new THREE.CircleGeometry(0.85, 6); hexEdgeGeo = new THREE.EdgesGeometry(shieldGeo);
   threeOK = true; buildArena(MAPS[0]); return true;
 }
@@ -783,6 +1070,12 @@ function makeWindowTexture(seed){
 function buildArena(map){
   if (arenaGroup){ scene.remove(arenaGroup); }
   arenaGroup = new THREE.Group(); map.rectsObj = map.rects.map(r => ({x:r[0], z:r[1], w:r[2], d:r[3], h:r[4]}));
+  if (map.white){
+    const mat = new THREE.MeshToonMaterial({color:0xe6eaf1, gradientMap:gradientTex(), emissive:0x8a93a3, emissiveIntensity:0.35});
+    map.rectsObj.forEach(r => { const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, r.h, r.d), mat); m.position.set(r.x + r.w/2, r.h/2, r.z + r.d/2); m.castShadow = true; m.receiveShadow = true; arenaGroup.add(m);
+      const trim = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({color:0x9aa6ba})); trim.position.copy(m.position); arenaGroup.add(trim); });
+    scene.add(arenaGroup); arenaGroup.userData.map = map; return;
+  }
   if (!windowTextures.length) for (let i=0;i<3;i++) windowTextures.push(makeWindowTexture(i));
   const roofMat = new THREE.MeshStandardMaterial({color:0x1a2237, roughness:0.9});
   map.rectsObj.forEach((r,i) => {
@@ -1269,7 +1562,8 @@ function buildBattleScene(){
 }
 function destroyBattleScene(){
   if (!threeOK || !B) return;
-  for (const p of B.players){ if (p.mesh){ const u = p.mesh.userData; scene.remove(p.mesh); scene.remove(u.shield); scene.remove(u.laser); scene.remove(u.wMain); scene.remove(u.wSub); if (u.av) u.av.mixer.stopAllAction(); p.mesh = null; } }
+  if (B.markers) for (const m of B.markers) if (m.mesh) scene.remove(m.mesh);
+  for (const p of B.players){ if (p.isDummy){ if (p.mesh) scene.remove(p.mesh); p.mesh = null; continue; } if (p.mesh){ const u = p.mesh.userData; scene.remove(p.mesh); scene.remove(u.shield); scene.remove(u.laser); scene.remove(u.wMain); scene.remove(u.wSub); if (u.av) u.av.mixer.stopAllAction(); p.mesh = null; } }
   for (const b of B.bullets) if (b.mesh) scene.remove(b.mesh);
   for (const f of B.fx) if (f.mesh) scene.remove(f.mesh);
   for (const w of B.walls) if (w.mesh) scene.remove(w.mesh); for (const w of B.wires) if (w.mesh) scene.remove(w.mesh);
@@ -1358,10 +1652,10 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt){
   if (!threeOK) return;
   if (G.screen !== 'battle' || !B){ const t = G.t*0.08; const R = 48; camPos.set(Math.cos(t)*R, 14 + Math.sin(t*0.7)*3, Math.sin(t)*R*0.7); camLook.set(0, 4, 0); camera.position.lerp(camPos, Math.min(1, dt*2)); camera.lookAt(camLook); return; }
-  const p = B.players[0], e = B.players[1];
+  const p = B.players[0], e = enemyOf(p);
   if (window.__WT_FRONTCAM){ const a0 = p.aim, d0 = window.__WT_FRONTCAM; camera.position.set(p.x + Math.cos(a0 + d0.yaw)*d0.dist, p.y + d0.h, p.z + Math.sin(a0 + d0.yaw)*d0.dist); camera.lookAt(p.x, p.y + d0.look, p.z); return; }
   let targetA = G.camA, pitch = G.camPitch;
-  if (G.lockOn && p.lock && !e.bailed){ targetA = Math.atan2(e.z-p.z, e.x-p.x); pitch = 0.2; }
+  if (G.lockOn && p.lock && e && !e.bailed){ targetA = Math.atan2(e.z-p.z, e.x-p.x); pitch = clamp(0.2 - ((e.y || 0) - p.y)/Math.max(6, dist2(p.x,p.z,e.x,e.z))*0.8, -0.35, 0.3); }
   G.camA += angDiff(G.camA, targetA)*Math.min(1, dt*(G.lockOn ? 9 : 30));
   const a = G.camA; let D = 5.2; const rx = -Math.sin(a), rz = Math.cos(a);
   const lookX = p.x + Math.cos(a)*2.5 + rx*0.7, lookY = p.y + 1.35, lookZ = p.z + Math.sin(a)*2.5 + rz*0.7;
@@ -1410,7 +1704,7 @@ function readInput(dt){
   o.upP = !!kP.KeyW || !!kP.ArrowUp; o.downP = !!kP.KeyS || !!kP.ArrowDown; o.leftP = !!kP.KeyA || !!kP.ArrowLeft; o.rightP = !!kP.KeyD || !!kP.ArrowRight;
   o.confirmP = !!kP.Enter; o.backP = !!kP.Escape;
   ['Digit1','Digit2','Digit3','Digit4'].forEach((c,i) => { if (kP[c]) o.slotMain = i; }); ['KeyZ','KeyX','KeyC','KeyV'].forEach((c,i) => { if (kP[c]) o.slotSub = i; });
-  if (mouse.locked){ if (!G.lockOn){ G.camA += mouse.dx*0.0025; G.camPitch = clamp(G.camPitch - mouse.dy*0.0025, -0.3, 0.9); } }
+  if (mouse.locked){ if (freeCam()){ G.camA += mouse.dx*0.0025; G.camPitch = clamp(G.camPitch - mouse.dy*0.0025, -0.3, 0.9); } }
   mouse.dx = mouse.dy = 0; mouse.wheel = 0;
   const g = gamepadState();
   if (g){
@@ -1436,11 +1730,12 @@ function readInput(dt){
     const sp = phone.stickPrev; o.upP = o.upP || (ps.my < -0.6 && sp.y >= -0.6); o.downP = o.downP || (ps.my > 0.6 && sp.y <= 0.6); o.leftP = o.leftP || (ps.mx < -0.6 && sp.x >= -0.6); o.rightP = o.rightP || (ps.mx > 0.6 && sp.x <= 0.6);
     phone.stickPrev = {x:ps.mx, y:ps.my}; phone.prevC = c.slice(); phone.prevH = h;
   }
-  if (!G.lockOn && (o.lx || o.ly)){ G.camA += o.lx*dt*3.2; G.camPitch = clamp(G.camPitch - o.ly*dt*2.2, -0.3, 0.9); }
+  if (freeCam() && (o.lx || o.ly)){ G.camA += o.lx*dt*3.2; G.camPitch = clamp(G.camPitch - o.ly*dt*2.2, -0.3, 0.9); }
   const a = G.camA; const fx = Math.cos(a), fz = Math.sin(a), rx = -Math.sin(a), rz = Math.cos(a);
   o.mx = fx*(-o.dy) + rx*o.dx; o.mz = fz*(-o.dy) + rz*o.dx;
   return o;
 }
+function freeCam(){ if (!G.lockOn) return true; if (!B || G.screen !== 'battle') return false; const p = B.players[0], e = enemyOf(p); return !e || e.bailed || !p.lock; }
 function clearFrameInput(){ for (const k in kP) delete kP[k]; for (const k in kR) delete kR[k]; mouse.p0 = mouse.p2 = mouse.r0 = mouse.r2 = false; }
 
 // =====================================================================
@@ -1464,7 +1759,7 @@ async function openScreenRoom(){
 let hudSentAt = 0, hudLast = '';
 function pushHudToPhone(){
   if (!roomNamed || !B || G.role !== 'screen') return; const now = performance.now(); if (now - hudSentAt < 250) return; hudSentAt = now;
-  const p = B.players[0], e = B.players[1];
+  const p = B.players[0], e = enemyOf(p) || p;
   const hud = {name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion/p.trionMax*100), enemy:e.char.name, ebody:Math.round(e.body), main:activeId(p,'main')||'', sub:activeId(p,'sub')||'', screen:G.screen};
   const s = JSON.stringify(hud); if (s === hudLast) return; hudLast = s; roomNamed.presence({role:'screen', hud}).catch(() => {});
 }
@@ -1567,11 +1862,55 @@ function drawHUD(){
   text((G.phone.connected ? 'スマホ接続中' : (G.roomCode ? 'スマホ用コード ' + G.roomCode.toUpperCase() : '')) + '　CPU: ' + DIFF_NAMES[G.diff] + '　Esc ポーズ', W-pad, H-12, {size:11, align:'right', color:'#8494ad'});
   ctx.globalAlpha = 1;
 }
+// ---- practice HUD
+function wrapLines(str, maxW, size, weight){ font(size, weight || 500); const out = []; let line = ''; const noStart = '。、，．）」』】〕！？ー…・'; for (const ch of str){ if (ctx.measureText(line + ch).width > maxW && line && noStart.indexOf(ch) < 0){ out.push(line); line = ch; } else line += ch; } if (line) out.push(line); return out; }
+function drawReticle(p, e){
+  if (!e || e.bailed || !threeOK) return; const pr = project(e.x, (e.y || 0) + 1.1, e.z); if (!pr) return; const d = dist2(p.x,p.z,e.x,e.z);
+  ctx.save(); ctx.strokeStyle = p.lock ? '#ff4d5a' : 'rgba(120,130,150,0.8)'; ctx.lineWidth = 2; const s = clamp(600/(d+8), 18, 60); ctx.beginPath(); ctx.arc(pr.x, pr.y, s, 0, TAU); ctx.stroke();
+  for (let k=0;k<4;k++){ const a = k*Math.PI/2 + G.t*2; ctx.beginPath(); ctx.moveTo(pr.x + Math.cos(a)*(s+4), pr.y + Math.sin(a)*(s+4)); ctx.lineTo(pr.x + Math.cos(a)*(s+12), pr.y + Math.sin(a)*(s+12)); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(6,10,20,0.7)'; rrect(pr.x - 30, pr.y + s + 6, 60, 18, 4); ctx.fill(); text(d.toFixed(1) + ' m', pr.x, pr.y + s + 15, {size:12, weight:700, num:true, align:'center', color:'#ffffff'}); ctx.restore();
+}
+function drawPracticeHUD(){
+  const p = B.players[0]; drawPanel(p, 0); const course = COURSES[PR.course]; const st = PR.steps[PR.idx];
+  // step list (top right)
+  const n = PR.steps.length, x0 = W - 14 - 320, y0 = 14, h = 46 + n*22;
+  ctx.fillStyle = 'rgba(6,10,20,0.78)'; rrect(x0, y0, 320, h, 6); ctx.fill(); ctx.fillStyle = '#20c9b0'; ctx.fillRect(x0 + 316, y0, 4, h);
+  text('TRAINING', x0 + 14, y0 + 16, {size:11, weight:700, num:true, color:'#20c9b0'}); text(course.name, x0 + 82, y0 + 17, {size:15, weight:900, color:'#ffffff'});
+  PR.steps.forEach((s, i) => { const y = y0 + 42 + i*22; const cur = i === PR.idx && !PR.finished, done = PR.done[i] || i < PR.idx || PR.finished;
+    if (cur){ ctx.fillStyle = 'rgba(32,201,176,0.16)'; ctx.fillRect(x0 + 6, y - 10, 306, 20); }
+    text(done ? '✓' : cur ? '▶' : '・', x0 + 18, y, {size:13, weight:700, align:'center', color: done ? '#8af5d2' : cur ? '#ffffff' : '#5e6c86'});
+    text((i + 1) + '. ' + s.title, x0 + 32, y, {size:13, weight: cur ? 700 : 500, color: done ? '#8494ad' : cur ? '#ffffff' : '#a8b4c8'}); });
+  // dummies: HP bars, goal labels
+  if (threeOK) for (const d of B.players.slice(1)){ if (d.bailed || d.removed) continue; const pr = project(d.x, d.y + 2.3, d.z); if (!pr) continue; const f = clamp(d.body/d.bodyMax, 0, 1);
+    ctx.fillStyle = 'rgba(6,10,20,0.7)'; ctx.fillRect(pr.x - 25, pr.y - 4, 50, 8); ctx.fillStyle = d.color; ctx.fillRect(pr.x - 24, pr.y - 3, 48*f, 6);
+    if (d.goal){ ctx.fillStyle = '#f2b705'; rrect(pr.x - 34, pr.y - 28, 68, 18, 4); ctx.fill(); text('ねらう的', pr.x, pr.y - 19, {size:11, weight:900, align:'center', color:'#1a1400'}); } }
+  // markers
+  if (threeOK) for (const m of B.markers){ const pr = project(m.x, 2.2, m.z); const dd = dist2(p.x, p.z, m.x, m.z); if (pr){ ctx.fillStyle = 'rgba(6,10,20,0.72)'; rrect(pr.x - 38, pr.y - 12, 76, 22, 4); ctx.fill(); text('ここへ ' + dd.toFixed(0) + 'm', pr.x, pr.y, {size:12, weight:700, align:'center', color:'#8af5d2'}); }
+    else { const a = angDiff(G.camA, Math.atan2(m.z - p.z, m.x - p.x)); text(a > 0 ? '目標は右 ▶' : '◀ 目標は左', W/2 + (a > 0 ? 160 : -160), H/2, {size:16, weight:900, align:'center', color:'#20c9b0'}); } }
+  drawReticle(p, enemyOf(p));
+  if (threeOK) for (const f of B.pops){ const pr = project(f.x, f.y, f.z); if (!pr) continue; const k = f.t/f.dur; ctx.save(); ctx.globalAlpha = 1-k*k; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; text(f.text, pr.x, pr.y, {size:f.size, weight:700, num:/^\d+$/.test(f.text), align:'center', color:f.color}); ctx.restore(); }
+  if (p.chargeLabel) text(p.chargeLabel + ' 構え完了 — 離して発動', W/2, H/2 + 90, {size:15, weight:900, align:'center', color:'#ff4d5a'});
+  // instruction card (bottom centre)
+  if (st && !PR.finished){ const lines = []; for (const l of st.lines(p)) if (l) lines.push(...wrapLines(l, 700, 15)); const bh = 74 + lines.length*22, bx = W/2 - 380, by = H - 34 - bh;
+    ctx.fillStyle = 'rgba(6,10,20,0.84)'; rrect(bx, by, 760, bh, 8); ctx.fill(); ctx.strokeStyle = 'rgba(32,201,176,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+    text('STEP ' + (PR.idx + 1) + ' / ' + n, bx + 18, by + 20, {size:12, weight:700, num:true, color:'#20c9b0'}); text(st.title, bx + 98, by + 21, {size:19, weight:900, color:'#ffffff'}); ctx.fillStyle = 'rgba(32,201,176,0.35)'; ctx.fillRect(bx + 18, by + 36, 724, 1);
+    lines.forEach((l, i) => text(l, bx + 18, by + 54 + i*22, {size:15, color:'#dbe6f5'}));
+    if (isFinite(PR.need)){ const f = PR.count/PR.need; const pw = 170, px = bx + 760 - 18 - pw, py = by + 15; ctx.fillStyle = '#131c30'; rrect(px, py, pw, 12, 6); ctx.fill(); ctx.fillStyle = PR.doneT > 0 ? '#8af5d2' : '#20c9b0'; if (f > 0){ rrect(px, py, pw*f, 12, 6); ctx.fill(); }
+      text(PR.count + ' / ' + PR.need + (st.unit ? ' ' + st.unit : ''), px - 12, py + 6, {size:14, weight:900, align:'right', color:'#ffffff'}); }
+    else text('撃破 ' + PR.stats.kills + '　与ダメージ ' + Math.round(PR.stats.dmg), bx + 760 - 18, by + 20, {size:13, weight:700, align:'right', color:'#ffffff'}); }
+  if (PR.finished){ ctx.fillStyle = 'rgba(6,10,20,0.85)'; rrect(W/2 - 300, H/2 - 120, 600, 240, 10); ctx.fill(); ctx.strokeStyle = '#20c9b0'; ctx.lineWidth = 2; ctx.stroke();
+    text('コース修了', W/2, H/2 - 74, {size:36, weight:900, align:'center', color:'#ffffff'}); text(course.name, W/2, H/2 - 36, {size:16, weight:700, align:'center', color:'#8af5d2'});
+    const tsec = Math.round(G.t - PR.stats.t0); text('所要時間 ' + Math.floor(tsec/60) + '分' + String(tsec%60).padStart(2, '0') + '秒　撃破 ' + PR.stats.kills + ' 体', W/2, H/2 + 4, {size:15, align:'center', color:'#dbe6f5'});
+    text('Enter：もう一度　　N：自由練習へ　　Backspace：コース・隊員選択へ', W/2, H/2 + 64, {size:15, weight:700, align:'center', color:'#ffffff'}); }
+  // key strip
+  ctx.fillStyle = 'rgba(6,10,20,0.78)'; ctx.fillRect(0, H - 24, W, 24);
+  text('WASD 移動 ／ Space ジャンプ ／ 左クリック メイン ／ 右クリック サブ ／ 1〜4・Z〜V トリガー選択 ／ Tab 狙う相手を切替 ／ Esc メニュー（やり直し・スキップ）', W/2, H - 12, {size:12, align:'center', color:'#a8b4c8'});
+}
 function drawBanner(){
   if (B.phase === 'countdown' && B.loading){ ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0,H/2-50,W,100); text('隊員データ読み込み中…', W/2, H/2-8, {size:22, weight:700, align:'center', color:'#8af5d2'}); text('3Dモデルとモーションを読み込んでいます（初回のみ数秒）', W/2, H/2+24, {size:13, align:'center', color:'#8494ad'}); }
   else if (B.phase === 'countdown'){ const n = Math.ceil(B.phaseT - 0.2); if (n >= 1){ ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0,H/2-70,W,140); text('戦闘開始まで', W/2, H/2-34, {size:18, weight:700, align:'center', color:'#8af5d2'}); text(String(n), W/2, H/2+14, {size:72, weight:700, num:true, align:'center', color:'#ffffff'}); } }
   if (B.banner){ const b = B.banner; const k = b.t/b.dur; const a = k < 0.1 ? k/0.1 : (k > 0.8 ? (1-k)/0.2 : 1); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0,H/2-64,W,128); ctx.fillStyle = '#8af5d2'; ctx.fillRect(0,H/2-64,W,2); ctx.fillRect(0,H/2+62,W,2); text(b.text, W/2, H/2-10, {size:52, weight:900, align:'center', color:'#ffffff'}); if (b.sub) text(b.sub, W/2, H/2+34, {size:18, weight:700, align:'center', color:'#8af5d2'}); ctx.restore(); }
-  if (G.pause){ ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,W,H); text('PAUSE', W/2, H/2-30, {size:54, weight:700, num:true, align:'center', color:'#ffffff'}); text('Enter / Esc：再開　　Backspace：隊員選択に戻る', W/2, H/2+24, {size:16, align:'center', color:'#8494ad'}); }
+  if (G.pause){ ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,W,H); text('PAUSE', W/2, H/2-30, {size:54, weight:700, num:true, align:'center', color:'#ffffff'}); if (B.mode === 'practice'){ text('Enter / Esc：再開', W/2, H/2+20, {size:16, align:'center', color:'#dbe6f5'}); text('R：このステップをやり直す　　N：次のステップへ　　Backspace：コース・隊員選択へ', W/2, H/2+50, {size:16, align:'center', color:'#a8b4c8'}); } else text('Enter / Esc：再開　　Backspace：隊員選択に戻る', W/2, H/2+24, {size:16, align:'center', color:'#8494ad'}); }
 }
 function drawBackdrop(alpha){ ctx.fillStyle = 'rgba(5,8,15,' + (alpha === undefined ? 0.72 : alpha) + ')'; ctx.fillRect(0,0,W,H); }
 function roomLine(){ if (roomStatus === 'open') return 'スマホをコントローラーにする：同じリンクをスマホで開き「このデバイスをコントローラーにする」→ コード ' + G.roomCode.toUpperCase() + (G.phone.connected ? '　［接続中］' : ''); if (roomStatus === 'unavailable') return 'スマホコントローラーは claude.ai 上で開いたときに使えます'; return 'スマホコントローラー準備中…'; }
@@ -1581,9 +1920,11 @@ function drawTitle(){
   text('ワールドトリガー', W/2, 255, {size:68, weight:900, align:'center', color:'#ffffff'});
   text('RANK BATTLE 3D', W/2, 322, {size:44, weight:700, num:true, align:'center', color:'#4fd8ff'});
   text('三人称視点の個人ランク戦 ・ 対CPU ・ ファンメイド', W/2, 374, {size:16, align:'center', color:'#8494ad'});
-  if (Math.sin(t*4) > -0.2) text('Enter ／ クリック ／ ゲームパッド Start で開始', W/2, 450, {size:20, weight:700, align:'center', color:'#ffffff'});
-  text(roomLine(), W/2, 500, {size:13, align:'center', color:'#a8b4c8'});
-  if (!threeOK) text('WebGL / three.js を読み込めませんでした。別のブラウザでお試しください。', W/2, 540, {size:14, align:'center', color:'#ff9d9d'});
+  ['ランク戦（対CPU）', '練習・チュートリアル'].forEach((label, i) => { const y = 432 + i*46; const sel = G.titleIdx === i; if (sel){ ctx.fillStyle = 'rgba(79,216,255,0.14)'; rrect(W/2-190, y-19, 380, 38, 6); ctx.fill(); ctx.strokeStyle = '#4fd8ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    text((sel ? '▶ ' : '') + label, W/2, y, {size:20, weight:700, align:'center', color: sel ? '#ffffff' : '#8494ad'}); });
+  text('↑↓（W／S）で選んで Enter（ゲームパッドは十字キーと Start）', W/2, 520, {size:13, align:'center', color:'#8494ad'});
+  text(roomLine(), W/2, 548, {size:13, align:'center', color:'#a8b4c8'});
+  if (!threeOK) text('WebGL / three.js を読み込めませんでした。別のブラウザでお試しください。', W/2, 580, {size:14, align:'center', color:'#ff9d9d'});
   text('© 原作：葦原大介『ワールドトリガー』の非公式二次創作です。', W/2, H-30, {size:12, align:'center', color:'#5e6c86'});
 }
 const MODE_ITEMS = [
@@ -1595,15 +1936,28 @@ const MODE_ITEMS = [
   {label:'カメラ', get:() => G.lockOn ? 'ロックオン（相手を自動で正面に）' : 'フリー（マウス／右スティックで視点）', change:() => { G.lockOn = !G.lockOn; }},
   {label:'隊員選択へ進む', get:() => '', change:() => {}},
 ];
+const PRACTICE_ITEMS = [
+  {label:'練習コース', get:() => COURSES[G.course].name, change:d => { const i = COURSE_KEYS.indexOf(G.course); G.course = COURSE_KEYS[(i + d + COURSE_KEYS.length) % COURSE_KEYS.length]; }},
+  MODE_ITEMS[4], MODE_ITEMS[5], MODE_ITEMS[6]];
+function modeItems(){ return G.gameMode === 'practice' ? PRACTICE_ITEMS : MODE_ITEMS; }
+function enterSelect(){
+  G.sel = {cursor:[G.picks[0], G.picks[1]], locked:[false,false], stage:0}; G.custom = [null,null];
+  if (G.gameMode === 'practice' && !courseFits(G.course, CHARS[G.sel.cursor[0]])){ const k = CHARS.findIndex(c => c.id === COURSES[G.course].pick); G.sel.cursor[0] = k >= 0 ? k : 0; }
+  G.screen = 'select'; sfx('ready');
+}
 function modeUpdate(){
-  const n = MODE_ITEMS.length;
+  const MODE_ITEMS = modeItems(); const n = MODE_ITEMS.length;
   if (IN.upP){ G.menuIdx = (G.menuIdx + n - 1) % n; sfx('ui'); } if (IN.downP){ G.menuIdx = (G.menuIdx + 1) % n; sfx('ui'); }
   if (IN.leftP){ MODE_ITEMS[G.menuIdx].change(-1); sfx('ui'); } if (IN.rightP){ MODE_ITEMS[G.menuIdx].change(1); sfx('ui'); }
-  if (IN.confirmP || IN.mainP){ if (G.menuIdx === n-1 || IN.confirmP){ G.sel = {cursor:[G.picks[0], G.picks[1]], locked:[false,false], stage:0}; G.custom = [null,null]; G.screen = 'select'; sfx('ready'); } else { MODE_ITEMS[G.menuIdx].change(1); sfx('ui'); } }
+  if (G.menuIdx >= n) G.menuIdx = 0;
+  if (IN.confirmP || IN.mainP){ if (G.menuIdx === n-1 || IN.confirmP){ enterSelect(); } else { MODE_ITEMS[G.menuIdx].change(1); sfx('ui'); } }
   if (IN.backP) G.screen = 'title';
 }
 function drawMode(){
-  drawBackdrop(); text('対戦設定', W/2, 100, {size:40, weight:900, align:'center', color:'#ffffff'}); text('MATCH SETTINGS', W/2, 140, {size:14, weight:600, num:true, align:'center', color:'#8af5d2'});
+  const MODE_ITEMS = modeItems(); const prac = G.gameMode === 'practice';
+  drawBackdrop(); text(prac ? '練習設定' : '対戦設定', W/2, 100, {size:40, weight:900, align:'center', color:'#ffffff'}); text(prac ? 'PRACTICE / TUTORIAL' : 'MATCH SETTINGS', W/2, 140, {size:14, weight:600, num:true, align:'center', color:'#8af5d2'});
+  if (prac){ const c = COURSES[G.course]; const ls = wrapLines(c.about, 720, 14); ls.forEach((l, i) => text(l, W/2, 460 + i*22, {size:14, align:'center', color:'#dbe6f5'}));
+    if (G.course !== 'free'){ text('内容：' + c.steps.map(s => s.title).join(' → '), W/2, 470 + ls.length*22, {size:12, align:'center', color:'#8494ad'}); text('※ 選んだ隊員が持っていないトリガーの項目は自動で飛ばします', W/2, 494 + ls.length*22, {size:12, align:'center', color:'#5e6c86'}); } }
   MODE_ITEMS.forEach((it,i) => { const y = 205 + i*58; const sel = i === G.menuIdx; if (sel){ ctx.fillStyle = 'rgba(79,216,255,0.1)'; rrect(W/2-380, y-24, 760, 48, 6); ctx.fill(); ctx.strokeStyle = '#4fd8ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
     const last = i === MODE_ITEMS.length-1; text(it.label, last ? W/2 : W/2-350, y, {size:last ? 22 : 18, weight:700, align:last ? 'center' : 'left', color: sel ? '#ffffff' : '#a8b4c8'});
     if (!last){ text(it.get(), W/2+130, y, {size:18, weight:700, align:'center', color: sel ? '#4fd8ff' : '#dbe6f5'}); if (sel){ text('◀', W/2-70, y, {size:16, align:'center', color:'#8af5d2'}); text('▶', W/2+350, y, {size:16, align:'center', color:'#8af5d2'}); } } });
@@ -1615,10 +1969,11 @@ function selectUpdate(){
   const n = CHARS.length, cols = GRID.cols; const i = G.sel.stage;
   if (G.sel.locked[i]){ if (IN.subP || IN.backP){ G.sel.locked[i] = false; sfx('ui'); } }
   else {
-    let c = G.sel.cursor[i]; if (IN.leftP) c = (c + n - 1) % n; if (IN.rightP) c = (c + 1) % n; if (IN.upP) c = (c - cols + n) % n; if (IN.downP) c = (c + cols) % n;
+    let c = G.sel.cursor[i]; const step = IN.leftP ? -1 : IN.rightP ? 1 : IN.upP ? -cols : IN.downP ? cols : 0;
+    if (step){ for (let k=0;k<n;k++){ c = (c + step + n) % n; if (G.gameMode !== 'practice' || courseFits(G.course, CHARS[c])) break; } }
     if (c !== G.sel.cursor[i]){ G.sel.cursor[i] = c; G.custom[i] = null; sfx('ui'); }
     if (IN.swMainP){ openEditor(i); sfx('ui'); return; }
-    if (IN.mainP || IN.confirmP){ G.picks[i] = c; G.sel.locked[i] = true; sfx('ready'); if (threeOK) loadModelAsset(modelKeyFor(CHARS[c])).catch(() => {}); if (G.sel.stage === 0){ G.sel.stage = 1; return; } }
+    if (IN.mainP || IN.confirmP){ G.picks[i] = c; G.sel.locked[i] = true; sfx('ready'); if (threeOK) loadModelAsset(modelKeyFor(CHARS[c])).catch(() => {}); if (G.gameMode === 'practice'){ startPractice(G.course); return; } if (G.sel.stage === 0){ G.sel.stage = 1; return; } }
     else if (IN.backP){ if (G.sel.stage === 1){ G.sel.stage = 0; G.sel.locked[0] = false; } else G.screen = 'mode'; sfx('ui'); }
   }
   if (G.sel.locked[0] && G.sel.locked[1]) startBattle();
@@ -1637,12 +1992,20 @@ function drawSelect(){
   drawBackdrop(0.8); text('隊員選択', W/2, 48, {size:30, weight:900, align:'center', color:'#ffffff'}); text('SELECT AGENT', W/2, 74, {size:12, weight:600, num:true, align:'center', color:'#8af5d2'});
   const n = CHARS.length;
   for (let i=0;i<n;i++){ const c = CHARS[i]; const col = i % GRID.cols, row = Math.floor(i / GRID.cols); const x = GRID.x + col*(GRID.cw+GRID.gap), y = GRID.y + row*(GRID.ch+GRID.gap);
+    const fits = G.gameMode !== 'practice' || courseFits(G.course, c); ctx.save(); if (!fits) ctx.globalAlpha = 0.28;
     ctx.fillStyle = '#0f1626'; rrect(x,y,GRID.cw,GRID.ch,4); ctx.fill(); ctx.strokeStyle = '#223150'; ctx.lineWidth = 1; ctx.stroke();
     const on0 = G.sel.cursor[0] === i && (G.sel.stage === 0 || G.sel.locked[0]), on1 = G.sel.cursor[1] === i && (G.sel.stage === 1 || G.sel.locked[1]);
     if (on0){ ctx.strokeStyle = '#4fd8ff'; ctx.lineWidth = 3; rrect(x+1,y+1,GRID.cw-2,GRID.ch-2,4); ctx.stroke(); } if (on1){ ctx.strokeStyle = '#ffa348'; ctx.lineWidth = 3; rrect(x+(on0?5:1),y+(on0?5:1),GRID.cw-(on0?10:2),GRID.ch-(on0?10:2),4); ctx.stroke(); }
     text(c.name, x+8, y+22, {size:15, weight:700, color:'#ffffff'}); text(c.squad, x+8, y+44, {size:10, color:'#8494ad'});
-    const tag = POS_TAG[c.pos] || '?'; ctx.fillStyle = tag === 'AT' ? '#ff5e5e' : tag === 'SN' ? '#b388ff' : tag === 'SH' ? '#ffd166' : tag === 'GN' ? '#ffa348' : '#8af5d2'; rrect(x+GRID.cw-30, y+6, 24, 14, 3); ctx.fill(); text(tag, x+GRID.cw-18, y+13, {size:10, weight:700, num:true, align:'center', color:'#05080f'}); }
-  for (let i=0;i<2;i++){ const x = i === 0 ? 16 : 990; const y = 92; const w = 278; const col = i === 0 ? '#4fd8ff' : '#ffa348'; const c = CHARS[G.sel.cursor[i]];
+    const tag = POS_TAG[c.pos] || '?'; ctx.fillStyle = tag === 'AT' ? '#ff5e5e' : tag === 'SN' ? '#b388ff' : tag === 'SH' ? '#ffd166' : tag === 'GN' ? '#ffa348' : '#8af5d2'; rrect(x+GRID.cw-30, y+6, 24, 14, 3); ctx.fill(); text(tag, x+GRID.cw-18, y+13, {size:10, weight:700, num:true, align:'center', color:'#05080f'}); ctx.restore(); }
+  if (G.gameMode === 'practice'){ const x = 990, y = 92, w = 278; const course = COURSES[G.course]; const c = CHARS[G.sel.cursor[0]];
+    ctx.fillStyle = 'rgba(6,10,20,0.8)'; rrect(x,y,w,590,6); ctx.fill(); ctx.strokeStyle = '#223150'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#20c9b0'; ctx.fillRect(x, y, w, 4);
+    text('COURSE', x+14, y+24, {size:14, weight:700, num:true, color:'#20c9b0'}); wrapLines(course.name, w-28, 20, 900).forEach((l, k) => text(l, x+14, y+56 + k*26, {size:20, weight:900, color:'#ffffff'}));
+    wrapLines(course.about, w-28, 12).forEach((l, k) => text(l, x+14, y+112 + k*18, {size:12, color:'#a8b4c8'}));
+    const fake = {main:{slots:c.main.filter(t => t && TRIGGERS[t])}, sub:{slots:c.sub.filter(t => t && TRIGGERS[t])}, char:c}; const steps = courseFits(G.course, c) ? courseSteps(G.course, fake) : [];
+    text(c.name + ' で行う内容', x+14, y+230, {size:13, weight:700, color:'#8af5d2'}); steps.forEach((s, k) => text((k+1) + '. ' + s.title, x+18, y+256 + k*21, {size:13, color:'#dbe6f5'}));
+    if (!steps.length) text('このコースでは選べない隊員です', x+14, y+256, {size:13, color:'#ff9d9d'}); }
+  for (let i=0;i<(G.gameMode === 'practice' ? 1 : 2);i++){ const x = i === 0 ? 16 : 990; const y = 92; const w = 278; const col = i === 0 ? '#4fd8ff' : '#ffa348'; const c = CHARS[G.sel.cursor[i]];
     ctx.fillStyle = 'rgba(6,10,20,0.8)'; rrect(x,y,w,590,6); ctx.fill(); ctx.strokeStyle = G.sel.locked[i] ? col : '#223150'; ctx.lineWidth = G.sel.locked[i] ? 2 : 1; ctx.stroke(); ctx.fillStyle = col; ctx.fillRect(x, y, w, 4);
     text(i === 0 ? 'YOU' : 'CPU', x+14, y+24, {size:14, weight:700, num:true, color:col}); if (G.sel.locked[i]) text('決定済み', x+w-14, y+24, {size:12, weight:700, align:'right', color:col}); else if (G.sel.stage !== i) text('待機中', x+w-14, y+24, {size:12, align:'right', color:'#5e6c86'});
     text(c.name, x+14, y+56, {size:26, weight:900, color:'#ffffff'}); text(c.kana, x+14, y+80, {size:11, color:'#8494ad'}); text(c.squad + '　' + c.pos + '　' + c.rank, x+14, y+100, {size:12, color:'#a8b4c8'});
@@ -1650,7 +2013,7 @@ function drawSelect(){
     const set = G.custom[i] || {main:c.main, sub:c.sub}; drawSetList(set, x+14, y+352); if (G.custom[i]) text('カスタムセット', x+w-14, y+352, {size:11, weight:700, align:'right', color:'#ffd166'});
     text('WASD/矢印 選択　Enter/左クリック 決定　Esc 戻す', x+14, y+548, {size:11, color:'#8494ad'}); text('Q：トリガーセット編集', x+14, y+566, {size:11, color:'#8494ad'}); }
   const cr = CHARS[G.sel.cursor[G.sel.stage]]; text(cr.note || '', W/2, 500, {size:13, align:'center', color:'#a8b4c8'});
-  text(G.sel.stage === 0 ? '自分の隊員を選んでください' : 'CPUの隊員を選んでください（Escで戻る）', W/2, 530, {size:14, weight:700, align:'center', color:'#8af5d2'});
+  text(G.gameMode === 'practice' ? '訓練する隊員を選んでください（明るく表示された隊員がこのコースで選べます）' : G.sel.stage === 0 ? '自分の隊員を選んでください' : 'CPUの隊員を選んでください（Escで戻る）', W/2, 530, {size:14, weight:700, align:'center', color:'#8af5d2'});
   text('AT アタッカー　SH シューター　GN ガンナー　SN スナイパー　AR オールラウンダー', W/2, 560, {size:11, align:'center', color:'#5e6c86'});
   if (G.edit) drawEditor();
 }
@@ -1685,24 +2048,27 @@ function renderUI(){
   if (window.__WT_NOUI) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1); if (uiCanvas.width !== Math.round(W*dpr)){ uiCanvas.width = Math.round(W*dpr); uiCanvas.height = Math.round(H*dpr); }
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  switch (G.screen){ case 'title': drawTitle(); break; case 'mode': drawMode(); break; case 'select': drawSelect(); break; case 'battle': drawHUD(); drawBanner(); break; case 'result': drawResult(); break; }
+  switch (G.screen){ case 'title': drawTitle(); break; case 'mode': drawMode(); break; case 'select': drawSelect(); break; case 'battle': if (B.mode === 'practice') drawPracticeHUD(); else drawHUD(); drawBanner(); break; case 'result': drawResult(); break; }
   if (muted) text('MUTE', W-14, 16, {size:11, weight:700, num:true, align:'right', color:'#5e6c86'});
 }
 function update(dt){
   G.t += dt; if (kP.KeyM) muted = !muted;
-  if (IN.lockP && G.screen === 'battle'){ G.lockOn = !G.lockOn; sfx('ui'); }
+  if (IN.lockP && G.screen === 'battle' && B && B.mode !== 'practice'){ G.lockOn = !G.lockOn; sfx('ui'); }
   switch (G.screen){
-    case 'title': if (IN.confirmP || IN.mainP){ G.screen = 'mode'; sfx('ui'); } break;
+    case 'title': if (IN.upP || IN.downP){ G.titleIdx = 1 - G.titleIdx; sfx('ui'); } if (IN.confirmP){ G.gameMode = G.titleIdx === 1 ? 'practice' : 'battle'; G.menuIdx = 0; G.screen = 'mode'; sfx('ui'); } break;
     case 'mode': modeUpdate(); break;
     case 'select': selectUpdate(); break;
     case 'battle':
       if (IN.backP){ G.pause = !G.pause; sfx('ui'); if (G.pause) releasePointer(); }
-      if (G.pause){ if (IN.confirmP) G.pause = false; if (kP.Backspace){ G.pause = false; G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); } break; }
+      if (G.pause){ if (IN.confirmP) G.pause = false; if (kP.Backspace){ G.pause = false; G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); }
+        if (B && B.mode === 'practice' && G.pause){ if (kP.KeyR){ G.pause = false; PR.finished = false; setupStep(PR.idx); } else if (kP.KeyN){ G.pause = false; if (PR.idx + 1 < PR.steps.length){ PR.done[PR.idx] = true; setupStep(PR.idx + 1); } } }
+        break; }
+      if (B && B.mode === 'practice' && PR.finished){ if (IN.confirmP){ startPractice(PR.course); break; } if (kP.KeyN){ startPractice('free'); break; } if (kP.Backspace){ G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); break; } }
       updateBattle(dt); break;
     case 'result': if (IN.confirmP || IN.mainP) startBattle(); else if (IN.backP){ G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); } else if (kP.Backspace){ G.screen = 'title'; destroyBattleScene(); } break;
   }
 }
-function syncScene(dt){ if (!threeOK || !B || G.screen === 'title' || G.screen === 'mode' || G.screen === 'select') return; for (const p of B.players) syncPlayerMesh(p, dt); }
+function syncScene(dt){ if (!threeOK || !B || G.screen === 'title' || G.screen === 'mode' || G.screen === 'select') return; for (const p of B.players){ if (p.isDummy) syncDummyMesh(p, dt); else syncPlayerMesh(p, dt); } if (B.markers) for (const m of B.markers) if (m.mesh){ const k = 1 + 0.08*Math.sin(G.t*5); m.mesh.userData.ring.scale.setScalar(k); m.mesh.userData.beam.material.opacity = 0.1 + 0.06*Math.sin(G.t*3); } }
 function resize(){ if (!threeOK) return; const r = stage.getBoundingClientRect(); const dpr = Math.min(1.5, window.devicePixelRatio || 1); const w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height)); if (glCanvas.width !== Math.round(w*dpr)){ renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); } }
 const PERF = {n:0, update:0, sync:0, render:0, ui:0};
 let last = performance.now();
@@ -1720,7 +2086,7 @@ try { const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) h
   const hd = hot && hot.data; if (hd && Array.isArray(hd.picks) && hd.picks.length === 2){ G.picks = hd.picks.map(v => clamp(v|0, 0, CHARS.length-1)); if (typeof hd.diff === 'number') G.diff = clamp(hd.diff|0,0,2); if (typeof hd.target === 'number') G.target = clamp(hd.target|0,1,5); if (typeof hd.timeLimit === 'number') G.timeLimit = hd.timeLimit; if (typeof hd.mapIdx === 'number') G.mapIdx = hd.mapIdx; if (typeof hd.lockOn === 'boolean') G.lockOn = hd.lockOn; } } catch(e) {}
 if (location.hash === '#controller') enterPadMode();
 let autopilot = false;
-window.WT_DEBUG = { ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
+window.WT_DEBUG = { practice:(course, ci) => { G.picks[0] = ci|0; G.custom = [null,null]; startPractice(course); }, pr:() => PR ? {course:PR.course, idx:PR.idx, n:PR.steps.length, key:PR.steps[PR.idx] && PR.steps[PR.idx].key, count:PR.count, need:PR.need, finished:PR.finished, kills:PR.stats.kills, dummies:B.players.length - 1} : null, skip:() => { if (PR && PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); }, ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
 requestAnimationFrame(frame);
 })();
 </script>
