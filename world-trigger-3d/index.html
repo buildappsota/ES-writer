@@ -44,25 +44,35 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
 #pair .note{font-size:.8rem;color:var(--muted);line-height:1.6;margin:0 0 14px}
 #pair .foot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #pair .state{font-weight:700;color:var(--muted)} #pair .state.on{color:var(--trion)}
-#ctl{position:fixed;inset:0;background:#070b14;color:var(--fg);touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none;z-index:50;
-  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);box-sizing:border-box}
-#ctl .top{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;height:56px;display:flex;align-items:center;gap:10px;padding:0 max(14px,env(safe-area-inset-left,0px)) 0 max(14px,env(safe-area-inset-left,0px));font-size:.85rem}
-#ctl .top input{font:700 1.1rem var(--font-num);letter-spacing:.3em;text-transform:uppercase;width:6.5em;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:#fff;padding:6px 8px;text-align:center}
-#ctl .top .status{font-family:var(--font-num);font-weight:600;letter-spacing:.08em;color:var(--muted)}
-#ctl .top .status.on{color:var(--trion)}
-#ctl .bars{position:absolute;top:calc(env(safe-area-inset-top,0px) + 58px);left:16px;right:16px;display:flex;gap:16px;font-size:.72rem;color:var(--muted)}
-#ctl .bars div{flex:1;min-width:0} #ctl .bars .bar{height:8px;background:#131c30;border-radius:4px;overflow:hidden;margin-top:3px}
-#ctl .bars .bar i{display:block;height:100%;width:100%;background:var(--p1)} #ctl .bars .enemy .bar i{background:var(--p2)}
-#ctl .zone{position:absolute;bottom:0;top:calc(env(safe-area-inset-top,0px) + 100px)}
-#ctl .zone.left{left:0;width:46%} #ctl .zone.right{right:0;width:54%}
+#ctl{position:fixed;inset:0;background:#05080f;color:var(--fg);touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:50}
+#ctl .area{position:absolute;box-sizing:border-box;touch-action:none;display:flex;align-items:center;justify-content:center;font:900 1.1rem var(--font-ui);text-align:center}
+/* index fingers: top corners */
+#ctl .idx{top:env(safe-area-inset-top,0px);width:36%;height:38%;border:2px solid #2a3a5c;background:#111a2e;border-radius:18px;margin:6px}
+#ctl .idx.l{left:env(safe-area-inset-left,0px)} #ctl .idx.r{right:env(safe-area-inset-right,0px)}
+#ctl .idx.down{background:var(--p1);color:#05080f;border-color:#fff}
+/* thumbs: lower half */
+#ctl .zone{position:absolute;bottom:0;top:42%}
+#ctl .zone.left{left:0;width:44%} #ctl .zone.right{right:0;width:56%}
 #ctl .stick{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid #2a3a5c;background:#0e152488;transform:translate(-50%,-50%);display:none;pointer-events:none}
 #ctl .stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:var(--p1);transform:translate(-50%,-50%);opacity:.85}
-#ctl .btn{position:absolute;width:76px;height:76px;border-radius:50%;border:2px solid #2a3a5c;background:#0e1524cc;color:#fff;font:700 .8rem var(--font-ui);display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;touch-action:none}
-#ctl .btn.small{width:60px;height:60px;font-size:.7rem}
-#ctl .btn.big{width:96px;height:96px;font-size:.95rem;border-color:var(--p1)}
+#ctl .guide{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:.72rem;color:#4a5874;pointer-events:none}
+#ctl .btn{position:absolute;border-radius:50%;border:2px solid #2a3a5c;background:#111a2e;color:#fff;font:900 .95rem var(--font-ui);display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;touch-action:none}
+#ctl .btn.main{width:min(34vh,132px);height:min(34vh,132px);right:calc(env(safe-area-inset-right,0px) + 18px);bottom:18px;border-color:var(--p1);font-size:1.15rem}
+#ctl .btn.sub{width:min(28vh,108px);height:min(28vh,108px);right:calc(env(safe-area-inset-right,0px) + min(34vh,132px) + 40px);bottom:14px;border-color:var(--p2)}
+#ctl .btn.jump{width:min(17vh,66px);height:min(17vh,66px);right:calc(env(safe-area-inset-right,0px) + min(34vh,132px) + 44px);bottom:calc(min(28vh,108px) + 28px);font-size:.7rem}
 #ctl .btn.down{background:var(--p1);color:#05080f;border-color:#fff}
-#ctl .btn.sys{position:absolute;width:auto;height:34px;border-radius:17px;padding:0 14px;font-size:.72rem}
-#ctl .hintc{position:absolute;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom,0px));text-align:center;font-size:.7rem;color:var(--muted);pointer-events:none}
+/* rarely used system keys: top centre, out of the way of both hands */
+#ctl .sys{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);left:38%;right:38%;display:flex;flex-direction:column;gap:8px;align-items:center;z-index:2}
+#ctl .sys .btn{position:static;border-radius:999px;width:100%;max-width:130px;height:34px;font-size:.72rem;font-weight:700;color:var(--muted)}
+#ctl .dot{font-size:.68rem;color:var(--muted);white-space:nowrap} #ctl .dot.on{color:var(--trion)}
+/* connection card, hidden once linked */
+#ctl .setup{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(400px,92%);max-height:96%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--p1);border-radius:12px;padding:14px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;font-size:.85rem}
+#ctl .setup .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#ctl .setup input#ctlCode{font:700 1.2rem var(--font-num);letter-spacing:.3em;text-transform:uppercase;width:6.5em;background:#05080f;border:1px solid var(--line);border-radius:6px;color:#fff;padding:6px 8px;text-align:center;user-select:text;-webkit-user-select:text}
+#ctl .setup .status{font-weight:700;color:var(--muted)}
+#ctl .setup .small{font-size:.75rem;color:var(--muted);line-height:1.5}
+#ctl.linked .setup{display:none}
+#ctl:not(.linked) .zone,#ctl:not(.linked) .idx,#ctl:not(.linked) .sys{opacity:.25;pointer-events:none}
 @media (max-width:640px){ header h1{font-size:.95rem} .legend{font-size:.72rem} }
 @media (prefers-reduced-motion:reduce){ .stage{box-shadow:none} }
 </style>
@@ -109,29 +119,28 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
 </div>
 
 <div id="ctl" hidden>
-  <div class="top">
-    <span>ルームコード</span><input id="ctlCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="ルームコード">
-    <button class="pill" id="ctlJoin" type="button">接続</button>
-    <span class="status" id="ctlStatus">未接続</span>
-    <span style="flex:1"></span>
+  <div class="area idx l" data-b="swSub">サブ切替<br>（左人差し指）</div>
+  <div class="area idx r" data-b="swMain">メイン切替<br>（右人差し指）</div>
+  <div class="sys">
+    <span class="dot" id="ctlDot">未接続</span>
+    <div class="btn" data-b="start">決定/ポーズ</div>
+    <div class="btn" data-b="back">戻る</div>
     <button class="pill" id="ctlExit" type="button">終了</button>
   </div>
-  <div class="bars">
-    <div class="me"><span id="ctlName">—</span><div class="bar"><i id="ctlBody"></i></div><div class="bar" style="height:4px"><i id="ctlTrion" style="background:var(--trion)"></i></div></div>
-    <div class="enemy"><span id="ctlEnemy">—</span><div class="bar"><i id="ctlEBody"></i></div></div>
+  <div class="zone left" id="zoneL"><div class="stick" id="stickL"><i></i></div><div class="guide">左親指：移動</div></div>
+  <div class="zone right" id="zoneR">
+    <div class="guide" style="left:0;right:auto;width:45%">右親指：なぞって視点</div>
+    <div class="btn jump" data-b="jump">ジャンプ</div>
+    <div class="btn sub" data-b="sub">サブ</div>
+    <div class="btn main" data-b="main">メイン</div>
   </div>
-  <div class="zone left" id="zoneL"><div class="stick" id="stickL"><i></i></div></div>
-  <div class="zone right" id="zoneR"><div class="stick" id="stickR"><i></i></div>
-    <div class="btn big" data-b="main" style="right:16px;bottom:60px">メイン</div>
-    <div class="btn" data-b="sub" style="right:118px;bottom:28px">サブ</div>
-    <div class="btn small" data-b="swMain" style="right:126px;bottom:120px">切替<br>M</div>
-    <div class="btn small" data-b="swSub" style="right:44px;bottom:168px">切替<br>S</div>
-    <div class="btn" data-b="jump" style="right:212px;bottom:70px">ジャンプ</div>
-    <div class="btn small" data-b="lock" style="right:222px;bottom:160px">ロック</div>
-    <div class="btn sys" data-b="start" style="left:12px;top:6px">決定 / ポーズ</div>
-    <div class="btn sys" data-b="back" style="left:132px;top:6px">戻る</div>
+  <div class="setup">
+    <div class="row"><span>接続コード</span><input id="ctlCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="接続コード"><button class="pill primary" id="ctlJoin" type="button">接続</button></div>
+    <span class="status" id="ctlStatus">未接続</span>
+    <div class="row"><button class="pill" id="ctlBuzz" type="button">バイブを試す</button><label><input type="checkbox" id="ctlSound"> 切替を音でも知らせる</label></div>
+    <span class="small" id="ctlBuzzNote">ブルッと震えれば、切替のときもバイブで分かります。震えない場合は「音でも知らせる」を使ってください。</span>
+    <span class="small">横向きで持ってください。メイン／サブは押したまま指を滑らせると視点が動きます。右側の空いた所を2回タップするとロックオン切替です。</span>
   </div>
-  <div class="hintc">左側：ドラッグで移動（メニューでは上下左右の選択）　右側：ドラッグで視点</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -553,9 +562,9 @@ function updatePlayer(p,dt){
   if (p.bagworm) spend(p, 0.35*dt);
   if (p.shield.broken > 0) p.shield.broken -= dt;
   p.lock = !!e && !e.bailed && canLock(p, e); if (p.lock) p.aim = Math.atan2(e.z-p.z, e.x-p.x); else if (p.id === 0 && (!G.lockOn || !e || e.bailed)) p.aim = G.camA;
-  if (p.id === 0 && !G.lockOn && p.lock) p.aim = G.camA;
+  if (p.id === 0 && (!G.lockOn || G.manualLook > 0)) p.aim = G.camA;
   p.charging = false; p.chargingCube = false; p.chargeLabel = ''; p.shieldCount = 0; p.shieldActive = false; p.shieldMode = '';
-  const mu = h => Math.max(p.manualUntil[h], G.t + 5); const pev = h => { if (B.mode === 'practice' && p.id === 0) practiceEvent('switch', {hand:h}); };
+  const mu = h => Math.max(p.manualUntil[h], G.t + 5); const pev = h => { if (p.id !== 0) return; const r = h === 'main' ? SW.m : SW.s; r[0] = (r[0]+1) % 1000; r[1] = p[h].idx; if (B.mode === 'practice') practiceEvent('switch', {hand:h}); };
   if (p.input.swMainP){ cycleHand(p,'main'); p.manualUntil.main = mu('main'); pev('main'); } if (p.input.swSubP){ cycleHand(p,'sub'); p.manualUntil.sub = mu('sub'); pev('sub'); }
   if (p.input.slotMain >= 0){ setHand(p,'main',p.input.slotMain); p.manualUntil.main = mu('main'); pev('main'); } if (p.input.slotSub >= 0){ setHand(p,'sub',p.input.slotSub); p.manualUntil.sub = mu('sub'); pev('sub'); }
   if (G.autoTrig && !p.ai && !p.input.main && !p.input.sub && p.dash.t <= 0) autoPick(p);
@@ -1686,8 +1695,9 @@ function updateCamera(dt){
   const p = B.players[0], e = enemyOf(p);
   if (window.__WT_FRONTCAM){ const a0 = p.aim, d0 = window.__WT_FRONTCAM; camera.position.set(p.x + Math.cos(a0 + d0.yaw)*d0.dist, p.y + d0.h, p.z + Math.sin(a0 + d0.yaw)*d0.dist); camera.lookAt(p.x, p.y + d0.look, p.z); return; }
   let targetA = G.camA, pitch = G.camPitch;
-  if (G.lockOn && p.lock && e && !e.bailed){ targetA = Math.atan2(e.z-p.z, e.x-p.x); pitch = clamp(0.2 - ((e.y || 0) - p.y)/Math.max(6, dist2(p.x,p.z,e.x,e.z))*0.8, -0.35, 0.3); }
-  G.camA += angDiff(G.camA, targetA)*Math.min(1, dt*(G.lockOn ? 9 : 30));
+  const locked = G.lockOn && !(G.manualLook > 0);
+  if (locked && p.lock && e && !e.bailed){ targetA = Math.atan2(e.z-p.z, e.x-p.x); pitch = clamp(0.2 - ((e.y || 0) - p.y)/Math.max(6, dist2(p.x,p.z,e.x,e.z))*0.8, -0.35, 0.3); }
+  G.camA += angDiff(G.camA, targetA)*Math.min(1, dt*(locked ? 9 : 30));
   const a = G.camA; let D = 5.2; const rx = -Math.sin(a), rz = Math.cos(a);
   const lookX = p.x + Math.cos(a)*2.5 + rx*0.7, lookY = p.y + 1.35, lookZ = p.z + Math.sin(a)*2.5 + rz*0.7;
   // shorten the boom when a building is in the way
@@ -1761,12 +1771,14 @@ function readInput(dt){
     const sp = phone.stickPrev; o.upP = o.upP || (ps.my < -0.6 && sp.y >= -0.6); o.downP = o.downP || (ps.my > 0.6 && sp.y <= 0.6); o.leftP = o.leftP || (ps.mx < -0.6 && sp.x >= -0.6); o.rightP = o.rightP || (ps.mx > 0.6 && sp.x <= 0.6);
     phone.stickPrev = {x:ps.mx, y:ps.my}; phone.prevC = c.slice(); phone.prevH = h;
   }
+  G.manualLook = Math.max(0, (G.manualLook || 0) - dt);
+  if (ps && (Math.abs(ps.cx) > 0.1 || Math.abs(ps.cy) > 0.1)){ if (!G.manualLook && G.lockOn) G.camPitch = 0.2; G.manualLook = 1.5; }
   if (freeCam() && (o.lx || o.ly)){ G.camA += o.lx*dt*3.2; G.camPitch = clamp(G.camPitch - o.ly*dt*2.2, -0.3, 0.9); }
   const a = G.camA; const fx = Math.cos(a), fz = Math.sin(a), rx = -Math.sin(a), rz = Math.cos(a);
   o.mx = fx*(-o.dy) + rx*o.dx; o.mz = fz*(-o.dy) + rz*o.dx;
   return o;
 }
-function freeCam(){ if (!G.lockOn) return true; if (!B || G.screen !== 'battle') return false; const p = B.players[0], e = enemyOf(p); return !e || e.bailed || !p.lock; }
+function freeCam(){ if (!G.lockOn || G.manualLook > 0) return true; if (!B || G.screen !== 'battle') return false; const p = B.players[0], e = enemyOf(p); return !e || e.bailed || !p.lock; }
 function clearFrameInput(){ for (const k in kP) delete kP[k]; for (const k in kR) delete kR[k]; mouse.p0 = mouse.p2 = mouse.r0 = mouse.r2 = false; }
 
 // =====================================================================
@@ -1784,15 +1796,14 @@ async function openScreenRoom(){
   if (!roomApi || roomNamed) return; G.roomCode = loadCode('wt-code') || genCode(); saveCode('wt-code', G.roomCode);
   try { roomNamed = await roomApi.join('wt-' + G.roomCode); } catch(e) { roomStatus = 'error'; return; }
   roomStatus = 'open';
-  roomNamed.presence({role:'screen'});
+  roomNamed.presence({role:'screen', sw:{m:SW.m.slice(), s:SW.s.slice()}});
   roomNamed.onPeers(() => {}, () => { roomStatus = 'error'; });
 }
-let hudSentAt = 0, hudLast = '';
-function pushHudToPhone(){
-  if (!roomNamed || !B || G.role !== 'screen') return; const now = performance.now(); if (now - hudSentAt < 250) return; hudSentAt = now;
-  const p = B.players[0], e = enemyOf(p) || p;
-  const hud = {name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion/p.trionMax*100), enemy:e.char.name, ebody:Math.round(e.body), main:activeId(p,'main')||'', sub:activeId(p,'sub')||'', screen:G.screen};
-  const s = JSON.stringify(hud); if (s === hudLast) return; hudLast = s; roomNamed.presence({role:'screen', hud}).catch(() => {});
+let swSentAt = 0, swLast = '';
+const SW = {m:[0,0], s:[0,0]}; // [change counter, new slot index] of the player's manual trigger switches
+function pushSwitchToPhone(){
+  if (!roomNamed || G.role !== 'screen') return; const now = performance.now(); if (now - swSentAt < 40) return;
+  const v = JSON.stringify(SW); if (v === swLast) return; swSentAt = now; swLast = v; roomNamed.presence({role:'screen', sw:{m:SW.m.slice(), s:SW.s.slice()}}).catch(() => {});
 }
 let hitSentAt = 0;
 function phoneEvent(name){ if (!roomNamed || G.role !== 'screen' || !G.phone.connected) return; const now = performance.now(); if (now - hitSentAt < 120) return; hitSentAt = now; roomNamed.emit('hit', {k:name}).catch(() => {}); }
@@ -1842,34 +1853,60 @@ function enterPadMode(){
   try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch(e) {}
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch(e) {}
 }
-function exitPadMode(){ G.role = 'screen'; ctlEl.hidden = true; if (padRoom){ padRoom.leave().catch(() => {}); padRoom = null; } if (roomApi && !roomNamed) openScreenRoom(); }
+function exitPadMode(){ G.role = 'screen'; ctlEl.hidden = true; padLinked(false); if (padRoom){ padRoom.leave().catch(() => {}); padRoom = null; } if (roomApi && !roomNamed) openScreenRoom(); }
 async function padJoin(code){
   const st = document.getElementById('ctlStatus'); code = (code||'').toLowerCase().replace(/[^a-z0-9]/g,''); if (code.length !== 4){ st.textContent = 'コードは4文字'; return; }
   if (!roomApi){ st.textContent = roomStatus === 'init' ? '準備中…' : 'この環境では使えません'; return; }
-  if (padRoom){ try { await padRoom.leave(); } catch(e) {} padRoom = null; }
-  st.textContent = '接続中…';
+  audioInit(); if (padRoom){ try { await padRoom.leave(); } catch(e) {} padRoom = null; }
+  padSeq = null; padLinked(false); st.textContent = '接続中…';
   try { padRoom = await roomApi.join('wt-' + code); } catch(e) { st.textContent = '接続失敗: ' + ((e && e.code) || ''); return; }
   saveCode('wt-pad-code', code);
   st.textContent = 'PCを探しています…'; padRoom.presence({role:'pad', mx:0, my:0, cx:0, cy:0, h:0, c:pad.c.slice()});
-  padRoom.on('hit', () => { try { if (navigator.vibrate) navigator.vibrate(35); } catch(e) {} }, () => {});
-  padRoom.onPeers(ch => { let found = false; for (const pr of ch.peers){ if (!pr.sameTab && pr.presence && pr.presence.role === 'screen'){ found = true; if (pr.presence.hud) padHud(pr.presence.hud); } } st.textContent = found ? 'PCと接続済み' : 'PCが見つかりません（コードを確認）'; st.classList.toggle('on', found); }, () => {});
-  padRoom.onConnection(c => { if (!c){ st.textContent = '再接続中…'; st.classList.remove('on'); } }, () => {});
+  padRoom.on('hit', () => { buzz(180); }, () => {});
+  padRoom.onPeers(ch => { let found = false; for (const pr of ch.peers){ if (!pr.sameTab && pr.presence && pr.presence.role === 'screen'){ found = true; padFeedback(pr.presence.sw); } } st.textContent = found ? 'PCと接続済み' : 'PCが見つかりません（コードを確認）'; padLinked(found); }, () => {});
+  padRoom.onConnection(c => { if (!c){ st.textContent = '再接続中…'; padLinked(false); } }, () => {});
   try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch(e) {}
 }
-function padHud(h){ const $ = id => document.getElementById(id); $('ctlName').textContent = h.name || '—'; $('ctlBody').style.width = clamp(h.body,0,100) + '%'; $('ctlTrion').style.width = clamp(h.trion,0,100) + '%'; $('ctlEnemy').textContent = h.enemy || '—'; $('ctlEBody').style.width = clamp(h.ebody,0,100) + '%'; }
+// ---- eyes-free feedback on the phone: vibration pulses (slot number), optional beeps
+let padSeq = null;
+function buzz(pattern){ try { if (navigator.vibrate) return navigator.vibrate(pattern); } catch(e) {} return false; }
+function beep(freq, at, len){ if (!AC) return; if (AC.state === 'suspended') AC.resume(); const t = AC.currentTime + at; const o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination); o.type = 'square'; o.frequency.setValueAtTime(freq, t); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t+len); o.start(t); o.stop(t+len+0.02); }
+function switchFeedback(hand, idx){
+  const n = idx + 1; const pat = []; for (let i=0;i<n;i++){ pat.push(55); if (i < n-1) pat.push(70); } buzz(pat);
+  if (document.getElementById('ctlSound').checked) for (let i=0;i<n;i++) beep(hand === 'main' ? 880 : 440, i*0.11, 0.07);
+}
+function padFeedback(sw){
+  if (!sw) return; if (!padSeq){ padSeq = {m:sw.m[0], s:sw.s[0]}; return; }
+  if (sw.m[0] !== padSeq.m){ padSeq.m = sw.m[0]; switchFeedback('main', sw.m[1]); }
+  if (sw.s[0] !== padSeq.s){ padSeq.s = sw.s[0]; switchFeedback('sub', sw.s[1]); }
+}
+function padLinked(on){ ctlEl.classList.toggle('linked', on); const d = document.getElementById('ctlDot'); d.textContent = on ? '● 接続中' : '未接続'; d.classList.toggle('on', on); }
 function padSend(force){ if (!padRoom) return; const now = performance.now(); if (!force && (!pad.dirty || now - pad.lastSend < 33)) return; pad.lastSend = now; pad.dirty = false; padRoom.presence({role:'pad', mx:+pad.mx.toFixed(2), my:+pad.my.toFixed(2), cx:+pad.cx.toFixed(2), cy:+pad.cy.toFixed(2), h:pad.h, c:pad.c.slice()}).catch(() => {}); }
 function setupPadUI(){
   const BITS = {main:0, sub:1, swMain:2, swSub:3, jump:4, lock:5, start:6, back:7};
-  ctlEl.querySelectorAll('.btn').forEach(el => { const i = BITS[el.dataset.b];
-    const down = e => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch(err) {} el.classList.add('down'); pad.h |= (1<<i); pad.c[i] = (pad.c[i]+1) % 1000; pad.dirty = true; padSend(true); try { if (navigator.vibrate) navigator.vibrate(8); } catch(err) {} };
-    const up = e => { e.preventDefault(); el.classList.remove('down'); pad.h &= ~(1<<i); pad.dirty = true; padSend(true); };
-    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); });
-  const setupZone = (zoneId, stickId, isMove) => { const zone = document.getElementById(zoneId), stick = document.getElementById(stickId); let pid = null, ox = 0, oy = 0;
-    zone.addEventListener('pointerdown', e => { if (e.target !== zone && e.target !== stick && !stick.contains(e.target)) return; e.preventDefault(); pid = e.pointerId; ox = e.clientX; oy = e.clientY; const r = zone.getBoundingClientRect(); stick.style.left = (ox - r.left) + 'px'; stick.style.top = (oy - r.top) + 'px'; stick.style.display = 'block'; stick.firstElementChild.style.transform = 'translate(-50%,-50%)'; try { zone.setPointerCapture(pid); } catch(err) {} });
-    zone.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; e.preventDefault(); let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx,dy); const R = 50; if (l > R){ dx = dx/l*R; dy = dy/l*R; } stick.firstElementChild.style.transform = 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))'; if (isMove){ pad.mx = dx/R; pad.my = dy/R; } else { pad.cx = dx/R; pad.cy = dy/R; } pad.dirty = true; });
-    const end = e => { if (e.pointerId !== pid) return; pid = null; stick.style.display = 'none'; if (isMove){ pad.mx = 0; pad.my = 0; } else { pad.cx = 0; pad.cy = 0; } pad.dirty = true; padSend(true); };
-    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end); };
-  setupZone('zoneL', 'stickL', true); setupZone('zoneR', 'stickR', false);
+  // right thumb "look": press and slide, whether it starts on empty space or on the main / sub button
+  let lookId = null, lookX = 0, lookY = 0;
+  const lookStart = e => { if (lookId !== null) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; };
+  const lookMove = e => { if (e.pointerId !== lookId) return; let dx = e.clientX - lookX, dy = e.clientY - lookY; const d = Math.hypot(dx,dy); const k = d < 14 ? 0 : Math.min(1, (d-14)/46)/d; pad.cx = dx*k; pad.cy = dy*k; pad.dirty = true; };
+  const lookEnd = e => { if (e.pointerId !== lookId) return; lookId = null; pad.cx = 0; pad.cy = 0; pad.dirty = true; padSend(true); };
+  ctlEl.querySelectorAll('.btn, .idx').forEach(el => { const i = BITS[el.dataset.b]; const isSwitch = i === 2 || i === 3, canLook = i === 0 || i === 1;
+    const down = e => { e.preventDefault(); e.stopPropagation(); audioInit(); try { el.setPointerCapture(e.pointerId); } catch(err) {} el.classList.add('down'); pad.h |= (1<<i); pad.c[i] = (pad.c[i]+1) % 1000; pad.dirty = true; if (canLook) lookStart(e); padSend(true); if (!isSwitch) buzz(8); };
+    const up = e => { el.classList.remove('down'); pad.h &= ~(1<<i); pad.dirty = true; if (canLook) lookEnd(e); padSend(true); };
+    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    if (canLook) el.addEventListener('pointermove', lookMove); });
+  const look = document.getElementById('zoneR'); let lastTap = 0, tapT = 0, tapX = 0, tapY = 0;
+  look.addEventListener('pointerdown', e => { if (e.target.closest('.btn')) return; e.preventDefault(); audioInit(); tapT = performance.now(); tapX = e.clientX; tapY = e.clientY; lookStart(e); try { look.setPointerCapture(e.pointerId); } catch(err) {} });
+  look.addEventListener('pointermove', e => { if (!e.target.closest('.btn')) lookMove(e); });
+  look.addEventListener('pointerup', e => { if (e.target.closest('.btn')) return; lookEnd(e); const now = performance.now(); if (now - tapT < 250 && Math.hypot(e.clientX-tapX, e.clientY-tapY) < 16){ if (now - lastTap < 350){ pad.c[5] = (pad.c[5]+1) % 1000; pad.dirty = true; padSend(true); buzz([20,40,20]); lastTap = 0; } else lastTap = now; } });
+  look.addEventListener('pointercancel', lookEnd);
+  const zone = document.getElementById('zoneL'), stick = document.getElementById('stickL'); let pid = null, ox = 0, oy = 0;
+  zone.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) return; audioInit(); pid = e.pointerId; ox = e.clientX; oy = e.clientY; const r = zone.getBoundingClientRect(); stick.style.left = (ox - r.left) + 'px'; stick.style.top = (oy - r.top) + 'px'; stick.style.display = 'block'; stick.firstElementChild.style.transform = 'translate(-50%,-50%)'; try { zone.setPointerCapture(pid); } catch(err) {} });
+  zone.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; e.preventDefault(); let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx,dy); const R = 50; if (l > R){ dx = dx/l*R; dy = dy/l*R; } stick.firstElementChild.style.transform = 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))'; pad.mx = dx/R; pad.my = dy/R; pad.dirty = true; });
+  const end = e => { if (e.pointerId !== pid) return; pid = null; stick.style.display = 'none'; pad.mx = 0; pad.my = 0; pad.dirty = true; padSend(true); };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+  ctlEl.addEventListener('contextmenu', e => e.preventDefault());
+  const snd = document.getElementById('ctlSound'); snd.checked = !navigator.vibrate;
+  document.getElementById('ctlBuzz').addEventListener('click', () => { audioInit(); const ok = buzz([80,80,80]); if (snd.checked){ beep(880, 0, 0.1); beep(880, 0.16, 0.1); } document.getElementById('ctlBuzzNote').textContent = ok ? 'バイブの命令を出しました。2回震えなければ、この端末では鳴らないので「音でも知らせる」を使ってください。' : 'この端末のブラウザではバイブが使えません。「音でも知らせる」を使ってください。'; if (!ok) snd.checked = true; });
   document.getElementById('ctlJoin').addEventListener('click', () => padJoin(document.getElementById('ctlCode').value));
   document.getElementById('ctlCode').addEventListener('keydown', e => { if (e.key === 'Enter') padJoin(e.target.value); });
   document.getElementById('ctlExit').addEventListener('click', exitPadMode);
@@ -2151,7 +2188,7 @@ const PERF = {n:0, update:0, sync:0, render:0, ui:0};
 let last = performance.now();
 function frame(now){
   const dt = Math.min(0.05, (now-last)/1000) || 0.016; last = now;
-  if (G.role === 'screen'){ const T0 = Date.now(); IN = readInput(dt); update(dt); const T1 = Date.now(); updateCamera(dt); syncScene(dt); resize(); const T2 = Date.now(); if (threeOK) renderer.render(scene, camera); const T3 = Date.now(); renderUI(); pushHudToPhone(); const T4 = Date.now(); PERF.n++; PERF.update += T1-T0; PERF.sync += T2-T1; PERF.render += T3-T2; PERF.ui += T4-T3; }
+  if (G.role === 'screen'){ const T0 = Date.now(); IN = readInput(dt); update(dt); const T1 = Date.now(); updateCamera(dt); syncScene(dt); resize(); const T2 = Date.now(); if (threeOK) renderer.render(scene, camera); const T3 = Date.now(); renderUI(); pushSwitchToPhone(); const T4 = Date.now(); PERF.n++; PERF.update += T1-T0; PERF.sync += T2-T1; PERF.render += T3-T2; PERF.ui += T4-T3; }
   clearFrameInput(); requestAnimationFrame(frame);
 }
 // ---- boot
@@ -2163,7 +2200,7 @@ try { const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) h
   const hd = hot && hot.data; if (hd && Array.isArray(hd.picks) && hd.picks.length === 2){ G.picks = hd.picks.map(v => clamp(v|0, 0, CHARS.length-1)); if (typeof hd.diff === 'number') G.diff = clamp(hd.diff|0,0,2); if (typeof hd.target === 'number') G.target = clamp(hd.target|0,1,5); if (typeof hd.timeLimit === 'number') G.timeLimit = hd.timeLimit; if (typeof hd.mapIdx === 'number') G.mapIdx = hd.mapIdx; if (typeof hd.lockOn === 'boolean') G.lockOn = hd.lockOn; } } catch(e) {}
 if (!autoPadFromHash() && location.hash === '#controller') enterPadMode();
 let autopilot = false;
-window.WT_DEBUG = { practice:(course, ci) => { G.picks[0] = ci|0; G.custom = [null,null]; startPractice(course); }, pr:() => PR ? {course:PR.course, idx:PR.idx, n:PR.steps.length, key:PR.steps[PR.idx] && PR.steps[PR.idx].key, count:PR.count, need:PR.need, finished:PR.finished, kills:PR.stats.kills, dummies:B.players.length - 1} : null, skip:() => { if (PR && PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); }, ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
+window.WT_DEBUG = { practice:(course, ci) => { G.picks[0] = ci|0; G.custom = [null,null]; startPractice(course); }, pr:() => PR ? {course:PR.course, idx:PR.idx, n:PR.steps.length, key:PR.steps[PR.idx] && PR.steps[PR.idx].key, count:PR.count, need:PR.need, finished:PR.finished, kills:PR.stats.kills, dummies:B.players.length - 1} : null, skip:() => { if (PR && PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); }, ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({camA:+G.camA.toFixed(3), manualLook:+(G.manualLook || 0).toFixed(2), screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
 requestAnimationFrame(frame);
 })();
 </script>
