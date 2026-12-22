@@ -23,7 +23,7 @@ header .actions{display:flex;gap:8px;flex-wrap:wrap}
 button.pill{font:600 .8rem var(--font-ui);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
 button.pill:hover{border-color:var(--p1)} button.pill:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
 .stage{position:relative;width:min(100%,calc((100vh - 170px) * 16 / 9));max-width:1280px;aspect-ratio:16/9;background:#05080f;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+.stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .stage #ui{pointer-events:none}
 .stage .hint{position:absolute;inset:auto 0 0 0;padding:6px 12px;background:linear-gradient(180deg,transparent,#000c);font-family:var(--font-num);font-size:.8rem;letter-spacing:.12em;color:var(--muted);text-align:center;pointer-events:none}
 .legend{width:100%;max-width:1280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px 18px;font-size:.78rem;color:var(--muted)}
@@ -45,11 +45,14 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
 #pair .foot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #pair .state{font-weight:700;color:var(--muted)} #pair .state.on{color:var(--trion)}
 #ctl{position:fixed;inset:0;background:#05080f;color:var(--fg);touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:50}
-#ctl .area{position:absolute;box-sizing:border-box;touch-action:none;display:flex;align-items:center;justify-content:center;font:900 1.1rem var(--font-ui);text-align:center}
-/* index fingers: top corners */
-#ctl .idx{top:env(safe-area-inset-top,0px);width:36%;height:38%;border:2px solid #2a3a5c;background:#111a2e;border-radius:18px;margin:6px}
-#ctl .idx.l{left:env(safe-area-inset-left,0px)} #ctl .idx.r{right:env(safe-area-inset-right,0px)}
-#ctl .idx.down{background:var(--p1);color:#05080f;border-color:#fff}
+#ctl .area{position:absolute;box-sizing:border-box;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:900 1.05rem var(--font-ui);text-align:center}
+#ctl .area small{font:500 .7rem var(--font-ui);color:var(--muted)}
+/* index fingers: flush into the two top corners */
+#ctl .idx{top:0;width:31%;height:35%;border:2px solid #2a3a5c;background:#111a2e;padding-top:env(safe-area-inset-top,0px)}
+#ctl .idx.l{left:0;border-width:0 2px 2px 0;border-radius:0 0 26px 0;padding-left:env(safe-area-inset-left,0px)}
+#ctl .idx.r{right:0;border-width:0 0 2px 2px;border-radius:0 0 0 26px;padding-right:env(safe-area-inset-right,0px)}
+#ctl .idx.down{background:var(--p1);color:#05080f} #ctl .idx.down small{color:#05080f}
+#ctl .idx.looking{background:var(--trion)}
 /* thumbs: lower half */
 #ctl .zone{position:absolute;bottom:0;top:42%}
 #ctl .zone.left{left:0;width:44%} #ctl .zone.right{right:0;width:56%}
@@ -57,9 +60,9 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
 #ctl .stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:var(--p1);transform:translate(-50%,-50%);opacity:.85}
 #ctl .guide{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:.72rem;color:#4a5874;pointer-events:none}
 #ctl .btn{position:absolute;border-radius:50%;border:2px solid #2a3a5c;background:#111a2e;color:#fff;font:900 .95rem var(--font-ui);display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;touch-action:none}
-#ctl .btn.main{width:min(34vh,132px);height:min(34vh,132px);right:calc(env(safe-area-inset-right,0px) + 18px);bottom:18px;border-color:var(--p1);font-size:1.15rem}
-#ctl .btn.sub{width:min(28vh,108px);height:min(28vh,108px);right:calc(env(safe-area-inset-right,0px) + min(34vh,132px) + 40px);bottom:14px;border-color:var(--p2)}
-#ctl .btn.jump{width:min(17vh,66px);height:min(17vh,66px);right:calc(env(safe-area-inset-right,0px) + min(34vh,132px) + 44px);bottom:calc(min(28vh,108px) + 28px);font-size:.7rem}
+#ctl .btn.main{width:min(40vh,156px);height:min(40vh,156px);right:calc(env(safe-area-inset-right,0px) + 14px);bottom:14px;border-color:var(--p1);font-size:1.2rem}
+#ctl .btn.sub{width:min(33vh,130px);height:min(33vh,130px);right:calc(env(safe-area-inset-right,0px) + min(40vh,156px) + 32px);bottom:12px;border-color:var(--p2)}
+#ctl .btn.jump{width:min(22vh,86px);height:min(22vh,86px);right:calc(env(safe-area-inset-right,0px) + min(40vh,156px) + 54px);bottom:calc(min(33vh,130px) + 24px);font-size:.75rem}
 #ctl .btn.down{background:var(--p1);color:#05080f;border-color:#fff}
 /* rarely used system keys: top centre, out of the way of both hands */
 #ctl .sys{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);left:38%;right:38%;display:flex;flex-direction:column;gap:8px;align-items:center;z-index:2}
@@ -90,17 +93,6 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
   <canvas id="gl"></canvas>
   <canvas id="ui" aria-label="対戦画面"></canvas>
   <div class="hint" id="hint">CLICK TO FOCUS</div>
-</div>
-
-<div class="legend">
-  <div><b>PC</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動　<kbd>Space</kbd> ジャンプ　マウス左 メイン　右 サブ　<kbd>1</kbd>〜<kbd>4</kbd> メイン直接選択　<kbd>Z</kbd>〜<kbd>V</kbd> サブ直接選択（既定では距離に応じて自動切替）　<kbd>Tab</kbd> ロックオン切替　<kbd>Esc</kbd> ポーズ</span></div>
-  <div><b>PAD</b><span>左スティック 移動　右スティック 視点　RT/A メイン　LT/B サブ　LB/RB 切替　X ジャンプ　Start 決定</span></div>
-  <div><b>PHONE</b><span>上の「スマホで操作する」ボタン（または P キー）で、接続コードとQRコードが出ます。スマホで読み取ると、そのままコントローラーになります。</span></div>
-</div>
-<footer>
-  非公式のファンメイド作品です。トリガー名・隊員名・能力値（BBF）は原作（葦原大介『ワールドトリガー』）とファンwikiの記載に基づきますが、ゲーム内の数値・挙動は独自に調整しています。合成弾はゲーム内では独立したトリガーとして扱います。3D描画には three.js を使用。キャラクターモデルは VRoid／pixiv のサンプルVRM（three-vrm-girl、AvatarSample_A・C、HairSample_Male〔CC0〕）を変換・改色して使用。モーションは Quaternius「Universal Animation Library」1・2 と KayKit「Character Animations」（いずれも CC0）をVRM用にリターゲット。身長・髪色・隊服色はファンWikiの記述に基づく推定です。個人利用・非商用のファン作品です。
-</footer>
-
 <div id="pair" hidden role="dialog" aria-modal="true" aria-labelledby="pairTitle">
   <div class="box">
     <h2 id="pairTitle">スマホをコントローラーにする</h2>
@@ -114,22 +106,32 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
       <li>QRが使えないときは、スマホでこのゲームを開き「このスマホをコントローラーにする」を押して、上の4文字を入力します。</li>
     </ol>
     <p class="note">このパソコンの画面は開いたままにしてください。</p>
-    <div class="foot"><span class="state" id="pairState">準備中…</span><button class="pill primary" id="pairClose" type="button">閉じる（Esc）</button></div>
+    <div class="foot"><span class="state" id="pairState">準備中…</span><button class="pill primary" id="pairClose" type="button">閉じる（B）</button></div>
   </div>
 </div>
+</div>
+
+<div class="legend">
+  <div><b>PC</b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動　<kbd>Space</kbd> ジャンプ　マウス左 メイン　右 サブ　<kbd>1</kbd>〜<kbd>4</kbd> メイン直接選択　<kbd>Z</kbd>〜<kbd>V</kbd> サブ直接選択（既定では距離に応じて自動切替）　<kbd>Tab</kbd> ロックオン切替　<kbd>B</kbd> ポーズ・戻る（<kbd>Esc</kbd> は全画面の解除だけ）</span></div>
+  <div><b>PAD</b><span>左スティック 移動　右スティック 視点　RT/A メイン　LT/B サブ　LB/RB 切替　X ジャンプ　Start 決定</span></div>
+  <div><b>PHONE</b><span>上の「スマホで操作する」ボタン（または P キー）で、接続コードとQRコードが出ます。スマホで読み取ると、そのままコントローラーになります。</span></div>
+</div>
+<footer>
+  非公式のファンメイド作品です。トリガー名・隊員名・能力値（BBF）は原作（葦原大介『ワールドトリガー』）とファンwikiの記載に基づきますが、ゲーム内の数値・挙動は独自に調整しています。合成弾はゲーム内では独立したトリガーとして扱います。3D描画には three.js を使用。キャラクターモデルは VRoid／pixiv のサンプルVRM（three-vrm-girl、AvatarSample_A・C、HairSample_Male〔CC0〕）を変換・改色して使用。モーションは Quaternius「Universal Animation Library」1・2 と KayKit「Character Animations」（いずれも CC0）をVRM用にリターゲット。身長・髪色・隊服色はファンWikiの記述に基づく推定です。個人利用・非商用のファン作品です。
+</footer>
 
 <div id="ctl" hidden>
-  <div class="area idx l" data-b="swSub">サブ切替<br>（左人差し指）</div>
-  <div class="area idx r" data-b="swMain">メイン切替<br>（右人差し指）</div>
+  <div class="area idx l" data-b="swSub">サブ切替<small>左人差し指</small></div>
+  <div class="area idx r" id="ctlMainIdx">メイン切替<small>タップ：切替<br>長押し＋滑らせる：視点</small></div>
   <div class="sys">
     <span class="dot" id="ctlDot">未接続</span>
     <div class="btn" data-b="start">決定/ポーズ</div>
     <div class="btn" data-b="back">戻る</div>
+    <div class="btn" data-b="lock">ロック</div>
     <button class="pill" id="ctlExit" type="button">終了</button>
   </div>
   <div class="zone left" id="zoneL"><div class="stick" id="stickL"><i></i></div><div class="guide">左親指：移動</div></div>
   <div class="zone right" id="zoneR">
-    <div class="guide" style="left:0;right:auto;width:45%">右親指：なぞって視点</div>
     <div class="btn jump" data-b="jump">ジャンプ</div>
     <div class="btn sub" data-b="sub">サブ</div>
     <div class="btn main" data-b="main">メイン</div>
@@ -139,7 +141,7 @@ button.pill.primary{background:var(--p1);border-color:var(--p1);color:#05080f;fo
     <span class="status" id="ctlStatus">未接続</span>
     <div class="row"><button class="pill" id="ctlBuzz" type="button">バイブを試す</button><label><input type="checkbox" id="ctlSound"> 切替を音でも知らせる</label></div>
     <span class="small" id="ctlBuzzNote">ブルッと震えれば、切替のときもバイブで分かります。震えない場合は「音でも知らせる」を使ってください。</span>
-    <span class="small">横向きで持ってください。メイン／サブは押したまま指を滑らせると視点が動きます。右側の空いた所を2回タップするとロックオン切替です。</span>
+    <span class="small">横向きで持ってください。右上の角はタップでメイン切替、長押しして指を滑らせると視点が動きます。ロックオン切替は上の中央の「ロック」です。</span>
   </div>
 </div>
 
@@ -780,7 +782,7 @@ const COURSES = {
         on:ev => ev === 'kill' ? 1 : 0},
     ]},
   free:{name:'自由練習', short:'自由練習', role:() => true, pick:'tachikawa', about:'すべての種類のダミーを置いた練習場です。倒したダミーは数秒で復活します。課題はありません。',
-    steps:[{key:'free', title:'自由練習', need:Infinity, unit:'', lines:() => ['好きなトリガーで自由に攻撃できます。倒したダミーは数秒で復活します。', 'Tab で狙う相手を切り替え。Esc でメニュー（コース選択に戻る）。'],
+    steps:[{key:'free', title:'自由練習', need:Infinity, unit:'', lines:() => ['好きなトリガーで自由に攻撃できます。倒したダミーは数秒で復活します。', 'Tab で狙う相手を切り替え。B でメニュー（Q でコース選択に戻る）。'],
       setup:api => { for (const z of [-6, 0, 6]) api.dummy({type:'static', x:-18, z, respawn:2}); api.dummy({type:'mover', x:-6, z:-12, amp:4, speed:1.2, respawn:2}); api.dummy({type:'mover', x:-6, z:12, amp:4, speed:1.4, respawn:2});
         api.dummy({type:'shield', x:4, z:0, respawn:2}); api.props([[18, -12, 3, 3, 6]]); api.dummy({type:'static', x:19.5, z:-10.5, y:6, respawn:2}); api.dummy({type:'turret', x:20, z:10, rate:2.2, respawn:4}); },
       on:() => 0}]},
@@ -1715,7 +1717,7 @@ function project(x,y,z){ _v.set(x,y,z).project(camera); if (_v.z > 1) return nul
 // =====================================================================
 const keys = Object.create(null), kP = Object.create(null), kR = Object.create(null);
 const mouse = {b0:false, b2:false, p0:false, p2:false, r0:false, r2:false, dx:0, dy:0, wheel:0, locked:false};
-const PREVENT = new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab']);
+const PREVENT = new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab','Backspace']);
 window.addEventListener('keydown', e => { if (G.role === 'pad') return; if (PREVENT.has(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; kP[e.code] = true; audioInit(); hintEl.hidden = true; });
 window.addEventListener('keyup', e => { keys[e.code] = false; kR[e.code] = true; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.b0 = mouse.b2 = false; });
@@ -1743,7 +1745,7 @@ function readInput(dt){
   o.mainP = !!kP.KeyF || mouse.p0; o.subP = !!kP.KeyG || mouse.p2; o.mainR = !!kR.KeyF || mouse.r0; o.subR = !!kR.KeyG || mouse.r2;
   o.swMainP = !!kP.KeyQ || mouse.wheel < -20; o.swSubP = !!kP.KeyE || mouse.wheel > 20; o.jumpP = !!kP.Space; o.lockP = !!kP.Tab;
   o.upP = !!kP.KeyW || !!kP.ArrowUp; o.downP = !!kP.KeyS || !!kP.ArrowDown; o.leftP = !!kP.KeyA || !!kP.ArrowLeft; o.rightP = !!kP.KeyD || !!kP.ArrowRight;
-  o.confirmP = !!kP.Enter; o.backP = !!kP.Escape;
+  o.confirmP = !!kP.Enter; o.backP = !!kP.KeyB || !!kP.Backspace;
   ['Digit1','Digit2','Digit3','Digit4'].forEach((c,i) => { if (kP[c]) o.slotMain = i; }); ['KeyZ','KeyX','KeyC','KeyV'].forEach((c,i) => { if (kP[c]) o.slotSub = i; });
   if (mouse.locked){ if (freeCam()){ G.camA += mouse.dx*0.0025; G.camPitch = clamp(G.camPitch - mouse.dy*0.0025, -0.3, 0.9); } }
   mouse.dx = mouse.dy = 0; mouse.wheel = 0;
@@ -1884,21 +1886,17 @@ function padLinked(on){ ctlEl.classList.toggle('linked', on); const d = document
 function padSend(force){ if (!padRoom) return; const now = performance.now(); if (!force && (!pad.dirty || now - pad.lastSend < 33)) return; pad.lastSend = now; pad.dirty = false; padRoom.presence({role:'pad', mx:+pad.mx.toFixed(2), my:+pad.my.toFixed(2), cx:+pad.cx.toFixed(2), cy:+pad.cy.toFixed(2), h:pad.h, c:pad.c.slice()}).catch(() => {}); }
 function setupPadUI(){
   const BITS = {main:0, sub:1, swMain:2, swSub:3, jump:4, lock:5, start:6, back:7};
-  // right thumb "look": press and slide, whether it starts on empty space or on the main / sub button
-  let lookId = null, lookX = 0, lookY = 0;
-  const lookStart = e => { if (lookId !== null) return; lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; };
-  const lookMove = e => { if (e.pointerId !== lookId) return; let dx = e.clientX - lookX, dy = e.clientY - lookY; const d = Math.hypot(dx,dy); const k = d < 14 ? 0 : Math.min(1, (d-14)/46)/d; pad.cx = dx*k; pad.cy = dy*k; pad.dirty = true; };
-  const lookEnd = e => { if (e.pointerId !== lookId) return; lookId = null; pad.cx = 0; pad.cy = 0; pad.dirty = true; padSend(true); };
-  ctlEl.querySelectorAll('.btn, .idx').forEach(el => { const i = BITS[el.dataset.b]; const isSwitch = i === 2 || i === 3, canLook = i === 0 || i === 1;
-    const down = e => { e.preventDefault(); e.stopPropagation(); audioInit(); try { el.setPointerCapture(e.pointerId); } catch(err) {} el.classList.add('down'); pad.h |= (1<<i); pad.c[i] = (pad.c[i]+1) % 1000; pad.dirty = true; if (canLook) lookStart(e); padSend(true); if (!isSwitch) buzz(8); };
-    const up = e => { el.classList.remove('down'); pad.h &= ~(1<<i); pad.dirty = true; if (canLook) lookEnd(e); padSend(true); };
-    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
-    if (canLook) el.addEventListener('pointermove', lookMove); });
-  const look = document.getElementById('zoneR'); let lastTap = 0, tapT = 0, tapX = 0, tapY = 0;
-  look.addEventListener('pointerdown', e => { if (e.target.closest('.btn')) return; e.preventDefault(); audioInit(); tapT = performance.now(); tapX = e.clientX; tapY = e.clientY; lookStart(e); try { look.setPointerCapture(e.pointerId); } catch(err) {} });
-  look.addEventListener('pointermove', e => { if (!e.target.closest('.btn')) lookMove(e); });
-  look.addEventListener('pointerup', e => { if (e.target.closest('.btn')) return; lookEnd(e); const now = performance.now(); if (now - tapT < 250 && Math.hypot(e.clientX-tapX, e.clientY-tapY) < 16){ if (now - lastTap < 350){ pad.c[5] = (pad.c[5]+1) % 1000; pad.dirty = true; padSend(true); buzz([20,40,20]); lastTap = 0; } else lastTap = now; } });
-  look.addEventListener('pointercancel', lookEnd);
+  ctlEl.querySelectorAll('.btn, .idx[data-b]').forEach(el => { const i = BITS[el.dataset.b]; const isSwitch = i === 3;
+    const down = e => { e.preventDefault(); e.stopPropagation(); audioInit(); try { el.setPointerCapture(e.pointerId); } catch(err) {} el.classList.add('down'); pad.h |= (1<<i); pad.c[i] = (pad.c[i]+1) % 1000; pad.dirty = true; padSend(true); if (!isSwitch) buzz(8); };
+    const up = e => { el.classList.remove('down'); pad.h &= ~(1<<i); pad.dirty = true; padSend(true); };
+    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); });
+  // right index finger: a short tap switches the main trigger; holding (or sliding) turns it into a look pad
+  const HOLD_MS = 250, SLOP = 14; const idx = document.getElementById('ctlMainIdx'); let lid = null, lx0 = 0, ly0 = 0, looking = false, holdT = 0;
+  const startLook = () => { if (looking || lid === null) return; looking = true; idx.classList.add('looking'); buzz(15); };
+  idx.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (lid !== null) return; audioInit(); lid = e.pointerId; lx0 = e.clientX; ly0 = e.clientY; looking = false; idx.classList.add('down'); try { idx.setPointerCapture(lid); } catch(err) {} holdT = setTimeout(startLook, HOLD_MS); });
+  idx.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; e.preventDefault(); const dx = e.clientX - lx0, dy = e.clientY - ly0; const d = Math.hypot(dx,dy); if (d >= SLOP) startLook(); if (!looking) return; const k = d < SLOP ? 0 : Math.min(1, (d-SLOP)/40)/d; pad.cx = dx*k; pad.cy = dy*k; pad.dirty = true; });
+  const finish = (e, released) => { if (e.pointerId !== lid) return; lid = null; clearTimeout(holdT); idx.classList.remove('down', 'looking'); if (released && !looking) pad.c[2] = (pad.c[2]+1) % 1000; pad.cx = 0; pad.cy = 0; pad.dirty = true; padSend(true); };
+  idx.addEventListener('pointerup', e => finish(e, true)); idx.addEventListener('pointercancel', e => finish(e, false)); idx.addEventListener('lostpointercapture', e => finish(e, false));
   const zone = document.getElementById('zoneL'), stick = document.getElementById('stickL'); let pid = null, ox = 0, oy = 0;
   zone.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) return; audioInit(); pid = e.pointerId; ox = e.clientX; oy = e.clientY; const r = zone.getBoundingClientRect(); stick.style.left = (ox - r.left) + 'px'; stick.style.top = (oy - r.top) + 'px'; stick.style.display = 'block'; stick.firstElementChild.style.transform = 'translate(-50%,-50%)'; try { zone.setPointerCapture(pid); } catch(err) {} });
   zone.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; e.preventDefault(); let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx,dy); const R = 50; if (l > R){ dx = dx/l*R; dy = dy/l*R; } stick.firstElementChild.style.transform = 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))'; pad.mx = dx/R; pad.my = dy/R; pad.dirty = true; });
@@ -1965,7 +1963,7 @@ function drawHUD(){
   if (p.chargeLabel) text(p.chargeLabel + ' 待機中 — 離して発動', W/2, H-70, {size:14, weight:700, align:'center', color:'#ffffff'});
   ctx.globalAlpha = 0.65;
   text('WASD 移動 ／ Space ジャンプ ／ 左クリック メイン ／ 右クリック サブ ／ 1〜4・Z〜V 直接選択 ／ Q・E 切替 ／ Tab ロックオン' + (G.lockOn ? ' ON' : ' OFF'), pad, H-12, {size:11, color:'#8494ad'});
-  text((G.phone.connected ? 'スマホ接続中' : (G.roomCode ? 'スマホ用コード ' + G.roomCode.toUpperCase() : '')) + '　CPU: ' + DIFF_NAMES[G.diff] + '　Esc ポーズ', W-pad, H-12, {size:11, align:'right', color:'#8494ad'});
+  text((G.phone.connected ? 'スマホ接続中' : (G.roomCode ? 'スマホ用コード ' + G.roomCode.toUpperCase() : '')) + '　CPU: ' + DIFF_NAMES[G.diff] + '　B ポーズ', W-pad, H-12, {size:11, align:'right', color:'#8494ad'});
   ctx.globalAlpha = 1;
 }
 // ---- practice HUD
@@ -2007,16 +2005,16 @@ function drawPracticeHUD(){
   if (PR.finished){ ctx.fillStyle = 'rgba(6,10,20,0.85)'; rrect(W/2 - 300, H/2 - 120, 600, 240, 10); ctx.fill(); ctx.strokeStyle = '#20c9b0'; ctx.lineWidth = 2; ctx.stroke();
     text('コース修了', W/2, H/2 - 74, {size:36, weight:900, align:'center', color:'#ffffff'}); text(course.name, W/2, H/2 - 36, {size:16, weight:700, align:'center', color:'#8af5d2'});
     const tsec = Math.round(G.t - PR.stats.t0); text('所要時間 ' + Math.floor(tsec/60) + '分' + String(tsec%60).padStart(2, '0') + '秒　撃破 ' + PR.stats.kills + ' 体', W/2, H/2 + 4, {size:15, align:'center', color:'#dbe6f5'});
-    text('Enter：もう一度　　N：自由練習へ　　Backspace：コース・隊員選択へ', W/2, H/2 + 64, {size:15, weight:700, align:'center', color:'#ffffff'}); }
+    text('Enter：もう一度　　N：自由練習へ　　B：コース・隊員選択へ', W/2, H/2 + 64, {size:15, weight:700, align:'center', color:'#ffffff'}); }
   // key strip
   ctx.fillStyle = 'rgba(6,10,20,0.78)'; ctx.fillRect(0, H - 24, W, 24);
-  text('WASD 移動 ／ Space ジャンプ ／ 左クリック メイン ／ 右クリック サブ ／ 1〜4・Z〜V トリガー選択 ／ Tab 狙う相手を切替 ／ Esc メニュー（やり直し・スキップ）', W/2, H - 12, {size:12, align:'center', color:'#a8b4c8'});
+  text('WASD 移動 ／ Space ジャンプ ／ 左クリック メイン ／ 右クリック サブ ／ 1〜4・Z〜V トリガー選択 ／ Tab 狙う相手を切替 ／ B メニュー（やり直し・スキップ）', W/2, H - 12, {size:12, align:'center', color:'#a8b4c8'});
 }
 function drawBanner(){
   if (B.phase === 'countdown' && B.loading){ ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0,H/2-50,W,100); text('隊員データ読み込み中…', W/2, H/2-8, {size:22, weight:700, align:'center', color:'#8af5d2'}); text('3Dモデルとモーションを読み込んでいます（初回のみ数秒）', W/2, H/2+24, {size:13, align:'center', color:'#8494ad'}); }
   else if (B.phase === 'countdown'){ const n = Math.ceil(B.phaseT - 0.2); if (n >= 1){ ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0,H/2-70,W,140); text('戦闘開始まで', W/2, H/2-34, {size:18, weight:700, align:'center', color:'#8af5d2'}); text(String(n), W/2, H/2+14, {size:72, weight:700, num:true, align:'center', color:'#ffffff'}); } }
   if (B.banner){ const b = B.banner; const k = b.t/b.dur; const a = k < 0.1 ? k/0.1 : (k > 0.8 ? (1-k)/0.2 : 1); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0,H/2-64,W,128); ctx.fillStyle = '#8af5d2'; ctx.fillRect(0,H/2-64,W,2); ctx.fillRect(0,H/2+62,W,2); text(b.text, W/2, H/2-10, {size:52, weight:900, align:'center', color:'#ffffff'}); if (b.sub) text(b.sub, W/2, H/2+34, {size:18, weight:700, align:'center', color:'#8af5d2'}); ctx.restore(); }
-  if (G.pause){ ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,W,H); text('PAUSE', W/2, H/2-30, {size:54, weight:700, num:true, align:'center', color:'#ffffff'}); if (B.mode === 'practice'){ text('Enter / Esc：再開', W/2, H/2+20, {size:16, align:'center', color:'#dbe6f5'}); text('R：このステップをやり直す　　N：次のステップへ　　Backspace：コース・隊員選択へ', W/2, H/2+50, {size:16, align:'center', color:'#a8b4c8'}); } else text('Enter / Esc：再開　　Backspace：隊員選択に戻る', W/2, H/2+24, {size:16, align:'center', color:'#8494ad'}); }
+  if (G.pause){ ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,W,H); text('PAUSE', W/2, H/2-30, {size:54, weight:700, num:true, align:'center', color:'#ffffff'}); if (B.mode === 'practice'){ text('Enter / B：再開', W/2, H/2+20, {size:16, align:'center', color:'#dbe6f5'}); text('R：このステップをやり直す　　N：次のステップへ　　Q：中断してコース・隊員選択へ', W/2, H/2+50, {size:16, align:'center', color:'#a8b4c8'}); } else text('Enter / B：再開　　Q：中断して隊員選択へ', W/2, H/2+24, {size:16, align:'center', color:'#8494ad'}); }
 }
 function drawBackdrop(alpha){ ctx.fillStyle = 'rgba(5,8,15,' + (alpha === undefined ? 0.72 : alpha) + ')'; ctx.fillRect(0,0,W,H); }
 function roomLine(){ if (roomStatus === 'open') return 'スマホ用コード ' + G.roomCode.toUpperCase() + (G.phone.connected ? '　［接続中］' : '　—　P キーでQRと手順を表示'); if (roomStatus === 'unavailable') return 'スマホコントローラーは claude.ai にログインして開いたときに使えます'; return 'スマホコントローラー準備中…'; }
@@ -2073,7 +2071,7 @@ function drawMode(){
   MODE_ITEMS.forEach((it,i) => { const y = 205 + i*58; const sel = i === G.menuIdx; if (sel){ ctx.fillStyle = 'rgba(79,216,255,0.1)'; rrect(W/2-380, y-24, 760, 48, 6); ctx.fill(); ctx.strokeStyle = '#4fd8ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
     const last = i === MODE_ITEMS.length-1; text(it.label, last ? W/2 : W/2-350, y, {size:last ? 22 : 18, weight:700, align:last ? 'center' : 'left', color: sel ? '#ffffff' : '#a8b4c8'});
     if (!last){ text(it.get(), W/2+130, y, {size:18, weight:700, align:'center', color: sel ? '#4fd8ff' : '#dbe6f5'}); if (sel){ text('◀', W/2-70, y, {size:16, align:'center', color:'#8af5d2'}); text('▶', W/2+350, y, {size:16, align:'center', color:'#8af5d2'}); } } });
-  text('↑↓ 項目　←→ 変更　Enter 決定　Esc 戻る', W/2, H-60, {size:14, align:'center', color:'#8494ad'}); text(roomLine(), W/2, H-32, {size:12, align:'center', color:'#5e6c86'});
+  text('↑↓ 項目　←→ 変更　Enter 決定　B 戻る', W/2, H-60, {size:14, align:'center', color:'#8494ad'}); text(roomLine(), W/2, H-32, {size:12, align:'center', color:'#5e6c86'});
 }
 const GRID = {x:330, y:92, cw:100, ch:66, gap:6, cols:6};
 function selectUpdate(){
@@ -2123,9 +2121,9 @@ function drawSelect(){
     text(c.name, x+14, y+56, {size:26, weight:900, color:'#ffffff'}); text(c.kana, x+14, y+80, {size:11, color:'#8494ad'}); text(c.squad + '　' + c.pos + '　' + c.rank, x+14, y+100, {size:12, color:'#a8b4c8'});
     text(c.style === 'shooter' ? '射撃：シューター（キューブ分割）' : '射撃：ガンナー（銃型）', x+14, y+118, {size:11, color:'#5e6c86'}); drawStatBars(c, x+14, y+146, 130);
     const set = G.custom[i] || {main:c.main, sub:c.sub}; drawSetList(set, x+14, y+352); if (G.custom[i]) text('カスタムセット', x+w-14, y+352, {size:11, weight:700, align:'right', color:'#ffd166'});
-    text('WASD/矢印 選択　Enter/左クリック 決定　Esc 戻す', x+14, y+548, {size:11, color:'#8494ad'}); text('Q：トリガーセット編集', x+14, y+566, {size:11, color:'#8494ad'}); }
+    text('WASD/矢印 選択　Enter/左クリック 決定　B 戻す', x+14, y+548, {size:11, color:'#8494ad'}); text('Q：トリガーセット編集', x+14, y+566, {size:11, color:'#8494ad'}); }
   const cr = CHARS[G.sel.cursor[G.sel.stage]]; text(cr.note || '', W/2, 500, {size:13, align:'center', color:'#a8b4c8'});
-  text(G.gameMode === 'practice' ? '訓練する隊員を選んでください（明るく表示された隊員がこのコースで選べます）' : G.sel.stage === 0 ? '自分の隊員を選んでください' : 'CPUの隊員を選んでください（Escで戻る）', W/2, 530, {size:14, weight:700, align:'center', color:'#8af5d2'});
+  text(G.gameMode === 'practice' ? '訓練する隊員を選んでください（明るく表示された隊員がこのコースで選べます）' : G.sel.stage === 0 ? '自分の隊員を選んでください' : 'CPUの隊員を選んでください（Bで戻る）', W/2, 530, {size:14, weight:700, align:'center', color:'#8af5d2'});
   text('AT アタッカー　SH シューター　GN ガンナー　SN スナイパー　AR オールラウンダー', W/2, 560, {size:11, align:'center', color:'#5e6c86'});
   if (G.edit) drawEditor();
 }
@@ -2147,14 +2145,14 @@ function drawEditor(){
     if (T) text(CAT_LABEL[T.cat] + (T.recipe ? '　' + T.recipe : ''), x+12, y+82, {size:11, color:'#8494ad'}); if (sel){ text('▲', x+225, y+30, {size:12, align:'center', color:col}); text('▼', x+225, y+80, {size:12, align:'center', color:col}); } }
   const T = E.slots[E.cur] ? TRIGGERS[E.slots[E.cur]] : null; ctx.fillStyle = '#0f1626'; rrect(110, 480, 1060, 110, 6); ctx.fill(); ctx.strokeStyle = '#223150'; ctx.stroke();
   text(T ? T.name + '（' + T.en + '）' : '空きスロット', 130, 508, {size:18, weight:700, color:'#ffffff'}); text(T ? T.desc : 'このスロットにはトリガーを装備しません。', 130, 540, {size:14, color:'#a8b4c8'}); if (T) text(trigStatLine(T), 130, 566, {size:12, color:'#8af5d2'});
-  text('←→ スロット移動　↑↓ トリガー変更　Enter / メイン：保存　Esc / サブ：キャンセル', W/2, 640, {size:14, align:'center', color:'#8494ad'}); text('※ 旋空は弧月、スラスターはレイガストと同じセットに入れると効果を発揮します', W/2, 670, {size:12, align:'center', color:'#5e6c86'});
+  text('←→ スロット移動　↑↓ トリガー変更　Enter / メイン：保存　B / サブ：キャンセル', W/2, 640, {size:14, align:'center', color:'#8494ad'}); text('※ 旋空は弧月、スラスターはレイガストと同じセットに入れると効果を発揮します', W/2, 670, {size:12, align:'center', color:'#5e6c86'});
 }
 function drawResult(){
   drawBackdrop(); const w = B.winner;
   if (w >= 0){ const p = B.players[w]; text('WINNER', W/2, 120, {size:22, weight:700, num:true, align:'center', color:'#8af5d2'}); text(p.char.name, W/2, 180, {size:60, weight:900, align:'center', color:p.color}); text(p.char.squad + '　' + p.char.pos, W/2, 230, {size:16, align:'center', color:'#a8b4c8'}); } else text('引き分け', W/2, 180, {size:50, weight:900, align:'center', color:'#ffffff'});
   text(B.score[0] + '  -  ' + B.score[1], W/2, 300, {size:54, weight:700, num:true, align:'center', color:'#ffffff'});
   B.players.forEach((p,i) => { const x = i === 0 ? W/2-300 : W/2+300; text(p.char.name, x, 370, {size:22, weight:900, align:'center', color:p.color}); const rows = [['与ダメージ', Math.round(p.stats.dmg)], ['命中回数', p.stats.hits], ['発射回数', p.stats.shots], ['防御したダメージ', Math.round(p.stats.blocked)]]; rows.forEach((r,j) => { text(r[0], x-90, 410 + j*28, {size:14, color:'#8494ad'}); text(String(r[1]), x+90, 410 + j*28, {size:18, weight:700, num:true, align:'right', color:'#ffffff'}); }); });
-  text('Enter：再戦　　Esc：隊員選択　　Backspace：タイトル', W/2, 600, {size:16, align:'center', color:'#8af5d2'});
+  text('Enter：再戦　　B：隊員選択　　T：タイトル', W/2, 600, {size:16, align:'center', color:'#8af5d2'});
 }
 function renderUI(){
   if (window.__WT_NOUI) return;
@@ -2172,16 +2170,18 @@ function update(dt){
     case 'title': if (IN.upP || IN.downP){ G.titleIdx = 1 - G.titleIdx; sfx('ui'); } if (IN.confirmP){ G.gameMode = G.titleIdx === 1 ? 'practice' : 'battle'; G.menuIdx = 0; G.screen = 'mode'; sfx('ui'); } break;
     case 'mode': modeUpdate(); break;
     case 'select': selectUpdate(); break;
-    case 'battle':
-      if (IN.backP){ G.pause = !G.pause; sfx('ui'); if (G.pause) releasePointer(); }
-      if (G.pause){ if (IN.confirmP) G.pause = false; if (kP.Backspace){ G.pause = false; G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); }
+    case 'battle': {
+      const finished = B && B.mode === 'practice' && PR.finished;
+      if (finished){ if (IN.confirmP){ startPractice(PR.course); break; } if (kP.KeyN){ startPractice('free'); break; } if (IN.backP){ leaveBattle(); break; } }
+      else if (IN.backP){ G.pause = !G.pause; sfx('ui'); if (G.pause) releasePointer(); }
+      if (G.pause){ if (IN.confirmP) G.pause = false; if (kP.KeyQ){ leaveBattle(); break; }
         if (B && B.mode === 'practice' && G.pause){ if (kP.KeyR){ G.pause = false; PR.finished = false; setupStep(PR.idx); } else if (kP.KeyN){ G.pause = false; if (PR.idx + 1 < PR.steps.length){ PR.done[PR.idx] = true; setupStep(PR.idx + 1); } } }
         break; }
-      if (B && B.mode === 'practice' && PR.finished){ if (IN.confirmP){ startPractice(PR.course); break; } if (kP.KeyN){ startPractice('free'); break; } if (kP.Backspace){ G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); break; } }
-      updateBattle(dt); break;
-    case 'result': if (IN.confirmP || IN.mainP) startBattle(); else if (IN.backP){ G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); } else if (kP.Backspace){ G.screen = 'title'; destroyBattleScene(); } break;
+      updateBattle(dt); break; }
+    case 'result': if (IN.confirmP || IN.mainP) startBattle(); else if (IN.backP){ leaveBattle(); } else if (kP.KeyT){ G.screen = 'title'; destroyBattleScene(); } break;
   }
 }
+function leaveBattle(){ G.pause = false; G.screen = 'select'; G.sel.locked = [false,false]; G.sel.stage = 0; destroyBattleScene(); }
 function syncScene(dt){ if (!threeOK || !B || G.screen === 'title' || G.screen === 'mode' || G.screen === 'select') return; for (const p of B.players){ if (p.isDummy) syncDummyMesh(p, dt); else syncPlayerMesh(p, dt); } if (B.markers) for (const m of B.markers) if (m.mesh){ const k = 1 + 0.08*Math.sin(G.t*5); m.mesh.userData.ring.scale.setScalar(k); m.mesh.userData.beam.material.opacity = 0.1 + 0.06*Math.sin(G.t*3); } }
 function resize(){ if (!threeOK) return; const r = stage.getBoundingClientRect(); const dpr = Math.min(1.5, window.devicePixelRatio || 1); const w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height)); if (glCanvas.width !== Math.round(w*dpr)){ renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); } }
 const PERF = {n:0, update:0, sync:0, render:0, ui:0};
@@ -2200,7 +2200,7 @@ try { const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) h
   const hd = hot && hot.data; if (hd && Array.isArray(hd.picks) && hd.picks.length === 2){ G.picks = hd.picks.map(v => clamp(v|0, 0, CHARS.length-1)); if (typeof hd.diff === 'number') G.diff = clamp(hd.diff|0,0,2); if (typeof hd.target === 'number') G.target = clamp(hd.target|0,1,5); if (typeof hd.timeLimit === 'number') G.timeLimit = hd.timeLimit; if (typeof hd.mapIdx === 'number') G.mapIdx = hd.mapIdx; if (typeof hd.lockOn === 'boolean') G.lockOn = hd.lockOn; } } catch(e) {}
 if (!autoPadFromHash() && location.hash === '#controller') enterPadMode();
 let autopilot = false;
-window.WT_DEBUG = { practice:(course, ci) => { G.picks[0] = ci|0; G.custom = [null,null]; startPractice(course); }, pr:() => PR ? {course:PR.course, idx:PR.idx, n:PR.steps.length, key:PR.steps[PR.idx] && PR.steps[PR.idx].key, count:PR.count, need:PR.need, finished:PR.finished, kills:PR.stats.kills, dummies:B.players.length - 1} : null, skip:() => { if (PR && PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); }, ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({camA:+G.camA.toFixed(3), manualLook:+(G.manualLook || 0).toFixed(2), screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
+window.WT_DEBUG = { practice:(course, ci) => { G.picks[0] = ci|0; G.custom = [null,null]; startPractice(course); }, pr:() => PR ? {course:PR.course, idx:PR.idx, n:PR.steps.length, key:PR.steps[PR.idx] && PR.steps[PR.idx].key, count:PR.count, need:PR.need, finished:PR.finished, kills:PR.stats.kills, dummies:B.players.length - 1} : null, skip:() => { if (PR && PR.idx + 1 < PR.steps.length) setupStep(PR.idx + 1); }, ready:() => !!(B && B.players.every(q => q.mesh && q.mesh.userData.av)), pose:(name, frac) => { const av = B && B.players[0].mesh && B.players[0].mesh.userData.av; if (!av || !av.actions[name]) return false; av.debugPose = {name, frac}; return true; }, start:(i,j,diff) => { G.picks = [i|0, j|0]; if (typeof diff === 'number') G.diff = diff; G.custom = [null,null]; startBattle(); }, perf:() => PERF, autopilot:v => { autopilot = !!v; if (B && autopilot && !B.players[0].ai) aiInit(B.players[0], DIFFS[G.diff]); }, state:() => ({pause:G.pause, camA:+G.camA.toFixed(3), manualLook:+(G.manualLook || 0).toFixed(2), screen:G.screen, three:threeOK, vrm:!!(B && B.players[0].mesh && B.players[0].mesh.userData.av), modelFailed, score:B ? B.score.slice() : null, round:B ? B.round : 0, winner:B ? B.winner : -1, phase:B ? B.phase : '', time:B ? B.time : 0, cursor:G.sel.cursor.slice(), stage:G.sel.stage, room:roomStatus, players:B ? B.players.map(p => ({name:p.char.name, body:Math.round(p.body), trion:Math.round(p.trion), bailed:p.bailed, dmg:Math.round(p.stats.dmg), hits:p.stats.hits, shots:p.stats.shots, x:+p.x.toFixed(1), y:+p.y.toFixed(1), z:+p.z.toFixed(1), main:activeId(p,'main'), sub:activeId(p,'sub')})) : null}) };
 requestAnimationFrame(frame);
 })();
 </script>
